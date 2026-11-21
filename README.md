@@ -17,9 +17,8 @@
 | 1 | [요구사항](docs/01-requirements.md) | 주 사용자, 첫 버전 범위 |
 | 2 | [API 조사 노트](docs/02-api-research.md) | 외부 데이터의 제공 범위와 이용 조건 |
 | 3 | [화면 설계](docs/03-screens.md) | 화면 흐름, 와이어프레임, 화면 상태 |
+| 4 | [시스템 설계](docs/04-system-design.md) | 구성도, 수집 배치, ERD, API 명세 |
 | - | [설계 결정 기록](docs/decisions/README.md) | 무엇을 왜 그렇게 결정했는지 |
-
-구성도, ERD, API 명세는 해당 단계에서 `docs/`에 추가합니다.
 
 ## 데이터 원칙
 

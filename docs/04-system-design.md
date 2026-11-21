@@ -1,0 +1,285 @@
+# 시스템 설계
+
+- 상태: 확정 (2026-11-22)
+- 확정 사항은 맨 아래 "결정 사항"에 정리했다.
+
+## 1. 구성도
+
+```mermaid
+flowchart LR
+    user[사용자 브라우저]
+    subgraph front[프론트엔드]
+        spa[React + TypeScript]
+    end
+    subgraph back[백엔드: Spring Boot]
+        api[조회 API]
+        batch[수집 배치]
+        ports[외부 연동 인터페이스]
+    end
+    db[(PostgreSQL + PostGIS)]
+    subgraph ext[외부 자료]
+        trade[실거래가 API]
+        kapt[단지 목록과 기본 정보 API]
+        kakao[카카오 주소 변환 API]
+        tago[TAGO 버스정류소 API]
+        files[학교, 지하철역 파일]
+    end
+
+    user --> spa
+    spa -->|REST JSON| api
+    api --> db
+    batch --> ports
+    ports --> trade
+    ports --> kapt
+    ports --> kakao
+    ports --> tago
+    files -->|적재 명령| batch
+    batch --> db
+```
+
+- **조회와 수집을 나눈다:** 사용자 요청은 우리 DB만 읽는다. 외부 API는 배치에서만 부른다. 외부 API가 느리거나 오류를 내도 리포트 조회는 영향을 받지 않는다.
+- **외부 연동은 인터페이스 뒤에 둔다:** 결정 003에 따라 좌표 변환처럼 바뀔 수 있는 제공처는 인터페이스로 감싼다.
+- **저장소 하나에 두 프로젝트:** `frontend/`와 `backend/` 폴더로 나눈다. 혼자 개발하므로 버전과 문서를 한곳에서 관리하는 편이 쉽다.
+
+### 백엔드 패키지
+
+| 패키지 | 역할 |
+|---|---|
+| `complex` | 단지 검색과 기본 정보, 단지 목록 연결 |
+| `trade` | 실거래 저장, 면적 탭, 가격 범위 |
+| `facility` | 학교, 지하철역, 버스정류장과 거리 계산 |
+| `ingest` | 수집 배치와 실행 기록 |
+| `external` | 외부 API 클라이언트와 응답 검증 |
+| `common` | 오류 응답 형식, 공통 설정 |
+
+## 2. 수집 배치
+
+| 작업 | 주기 | 내용 |
+|---|---|---|
+| 실거래 수집 | 매일 | 최근 3개월을 다시 받아 새 거래를 추가하고 해제 여부를 갱신한다. 처음에는 3년치를 한 번에 받는다 |
+| 단지 연결 | 매주 | 새 실거래 단지를 단지 목록과 주소로 연결한다 |
+| 좌표 갱신 | 매일 확인 | 만료된 좌표만 다시 변환한다. 만료 기간은 30일로 시작한다 |
+| 버스정류장 수집 | 매월 | 단지 좌표 기준 반경 500m 정류장을 받는다 |
+| 학교, 지하철역 적재 | 파일 갱신 시 | 내려받은 파일을 명령으로 적재한다 |
+
+- **최근 3개월을 다시 받는 이유:** 거래 신고는 계약 후 30일까지 들어오고, 해제 정보는 나중에 붙는다.
+- **같은 작업을 다시 실행해도 결과가 같아야 한다:** 실거래 자료에는 거래 고유번호가 없다. 여러 항목을 묶은 키로 중복을 막는다(ERD의 `apt_trade` 참고).
+- **응답을 검증한다:** HTTP 200이어도 본문의 결과 코드와 형식을 확인한다. 실패하면 재시도하고 실행 기록에 남긴다.
+
+## 3. ERD
+
+```mermaid
+erDiagram
+    complex ||--o{ apt_trade : has
+    complex ||--o| complex_location : has
+    complex }o--o| kapt_complex : "linked to"
+
+    complex {
+        bigint id PK
+        varchar apt_seq UK "실거래 단지 식별값"
+        varchar name
+        varchar sgg_code "시군구 코드"
+        varchar umd_name "법정동"
+        varchar jibun
+        varchar road_address
+        int build_year
+        varchar kapt_code FK "연결된 경우만"
+        varchar link_status "LINKED, AMBIGUOUS, NONE"
+        timestamp updated_at
+    }
+    complex_location {
+        bigint complex_id PK
+        geography location "Point, 4326"
+        varchar source "KAKAO"
+        varchar address_used
+        timestamp geocoded_at
+        timestamp expires_at
+    }
+    kapt_complex {
+        varchar kapt_code PK
+        varchar name
+        varchar jibun_address
+        varchar road_address
+        int household_count
+        int building_count
+        date use_approved_on
+        timestamp fetched_at
+    }
+    apt_trade {
+        bigint id PK
+        bigint complex_id FK
+        date deal_date
+        int amount_manwon "만 원"
+        numeric exclusive_area
+        int area_group "소수점 버림"
+        int floor
+        varchar apt_dong "중복 판별용, 화면 미노출"
+        boolean cancelled
+        varchar natural_key UK
+        timestamp updated_at
+    }
+    school {
+        varchar school_id PK
+        varchar name
+        varchar level "초, 중, 고"
+        varchar road_address
+        geography location
+        date base_date
+    }
+    station {
+        bigint id PK
+        varchar station_code
+        varchar line_code
+        varchar name
+        varchar line_name
+        geography location
+        date base_date
+    }
+    bus_stop {
+        varchar node_id PK
+        varchar name
+        int city_code
+        geography location
+        timestamp fetched_at
+    }
+    ingest_run {
+        bigint id PK
+        varchar job_name
+        varchar target "예: 41410-202609"
+        varchar status
+        int row_count
+        text error_message
+        timestamp started_at
+        timestamp finished_at
+    }
+```
+
+- **`complex`가 기준이다:** 결정 002에 따라 실거래 단지를 기준으로 삼고, `kapt_complex`는 연결된 경우에만 붙는다.
+- **좌표를 별도 테이블로 둔다:** 결정 003의 갱신형 캐시라서 제공처, 변환 시각, 만료 시각을 함께 관리한다.
+- **학교, 역, 정류장은 단지와 관계를 저장하지 않는다:** 거리는 PostGIS로 조회할 때 계산한다. 공간 인덱스(GiST)를 `location`에 건다.
+- **`apt_trade.natural_key`:** 단지, 계약일, 금액, 전용면적, 층, 동을 이어 만든다. 같은 날 같은 조건의 거래가 다른 동에서 있을 수 있어 동을 넣는다. 동은 화면과 API 응답에 내보내지 않는다.
+- **금액은 정수(만 원)로 저장한다:** 실수형으로 저장하면 계산 오차가 생길 수 있다. 화면 표시는 프론트엔드에서 한다.
+
+## 4. API 명세
+
+공통 규칙:
+- 주소는 `/api`로 시작하고 JSON을 주고받는다.
+- 거리는 미터 단위 정수로 보내고, "약 300m" 같은 표시는 프론트엔드에서 만든다.
+- 오류는 [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) 형식으로 보낸다.
+
+리포트 항목별로 API를 나눈다. 완성 기준 4번처럼 한 항목이 실패해도 다른 항목은 보여주기 위해서다.
+
+### 단지 검색
+
+`GET /api/complexes?query=래미안&limit=10`
+
+```json
+[
+  { "id": 12, "name": "래미안하이어스", "dongName": "산본동", "buildYear": 2010 }
+]
+```
+
+- `query`는 두 글자 이상이다. 짧으면 400 오류를 보낸다.
+
+### 단지 기본 정보
+
+`GET /api/complexes/{id}`
+
+```json
+{
+  "id": 12,
+  "name": "래미안하이어스",
+  "roadAddress": "경기도 군포시 금산로 91",
+  "buildYear": 2010,
+  "householdCount": null,
+  "location": { "lat": 37.3693, "lng": 126.9369 }
+}
+```
+
+- 단지 목록과 연결되지 않았으면 `householdCount`는 `null`이다.
+- 좌표가 없으면 `location`은 `null`이다.
+
+### 실거래
+
+`GET /api/complexes/{id}/trades?areaGroup=84`
+
+```json
+{
+  "period": { "from": "2023-11-01", "to": "2026-10-31" },
+  "areaGroups": [
+    { "areaGroup": 84, "count": 41 },
+    { "areaGroup": 59, "count": 17 }
+  ],
+  "selectedAreaGroup": 84,
+  "priceRange": { "minManwon": 92000, "maxManwon": 111000 },
+  "trades": [
+    { "dealDate": "2026-09-29", "amountManwon": 111000, "exclusiveArea": 84.97, "floor": 20 }
+  ],
+  "baseDate": "2026-10-31"
+}
+```
+
+- `areaGroup`을 빼면 거래가 가장 많은 면적을 고른다.
+- 해제된 거래는 모두 뺀다.
+- 차트와 목록이 같은 `trades`를 쓴다. 3년치라 단지 한 곳의 한 면적이면 양이 많지 않을 것으로 본다.
+
+### 가까운 학교
+
+`GET /api/complexes/{id}/schools`
+
+```json
+{
+  "elementary": [ { "name": "○○초등학교", "distanceM": 312, "lat": 37.37, "lng": 126.93 } ],
+  "middle": [],
+  "high": [],
+  "baseDate": "2026-10-01"
+}
+```
+
+- 학교급별로 2km 안에서 가까운 순서로 두 곳까지 보낸다.
+
+### 교통
+
+`GET /api/complexes/{id}/transit`
+
+```json
+{
+  "stations": [ { "name": "산본역", "lineName": "안산과천선", "distanceM": 704, "lat": 37.358, "lng": 126.933 } ],
+  "bus": {
+    "countWithin500m": 22,
+    "nearestDistanceM": 88,
+    "stops": [ { "name": "산본래미안아파트", "distanceM": 88, "lat": 37.3687, "lng": 126.9368 } ]
+  },
+  "baseDate": "2026-11-01"
+}
+```
+
+- 지도 화면은 이 응답과 학교 응답을 다시 써서 표시한다. 지도 전용 API는 만들지 않는다.
+
+### 자료 기준일
+
+`GET /api/sources`
+
+```json
+[ { "name": "국토교통부 아파트 매매 실거래가", "baseDate": "2026-10-31" } ]
+```
+
+### 오류 응답 예시
+
+```json
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "단지를 찾을 수 없어요."
+}
+```
+
+## 5. 결정 사항
+
+| 항목 | 결정 | 이유 | 감수할 점 |
+|---|---|---|---|
+| 지도 라이브러리 | 카카오맵 JavaScript SDK | 익숙한 한글 지도이고, 좌표 변환과 같은 카카오 앱을 쓴다 | 카카오 약관에 더 묶인다. JavaScript 키와 사이트 도메인 등록이 필요하고, 무료 쿼터를 좌표 변환과 나눠 쓸 수 있다 |
+| 배치 도구 | `@Scheduled` | 작업이 다섯 개뿐이고 단순하다 | 재시작과 실행 기록을 직접 만든다(`ingest_run`). 작업이 복잡해지면 Spring Batch로 옮긴다 |
+| 거리 계산 시점 | 조회할 때 PostGIS로 계산 | 군포시 규모에서는 충분하고, 데이터가 바뀌어도 다시 계산할 필요가 없다 | 수도권으로 넓히고 느려지면 미리 계산하는 방식을 다시 검토한다 |
+| 리포트 주소의 단지 ID | 우리 DB의 숫자 ID | 짧고 외부 자료의 형식을 드러내지 않는다 | DB를 새로 만들면 ID가 바뀌어 공유 링크가 깨질 수 있다. 운영 DB는 지우고 다시 만들지 않는다 |
