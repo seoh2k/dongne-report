@@ -1,0 +1,15 @@
+# 로컬 개발용 DB. bootRun을 실행하면 Spring Boot가 자동으로 띄운다.
+services:
+  postgres:
+    image: 'postgis/postgis:17-3.5'
+    environment:
+      - 'POSTGRES_DB=dongne'
+      - 'POSTGRES_USER=dongne'
+      - 'POSTGRES_PASSWORD=dongne-local'
+    ports:
+      - '5432:5432'
+    volumes:
+      - 'dongne-db:/var/lib/postgresql/data'
+
+volumes:
+  dongne-db:

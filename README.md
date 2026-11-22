@@ -2,13 +2,32 @@
 
 아파트를 검색하면 실거래가, 가까운 학교, 교통 정보를 한 장으로 정리해 주는 서비스입니다.
 
-> 현재 상태: 설계 단계. 아직 실행할 수 있는 코드는 없습니다.
+> 현재 상태: 개발 시작. 프로젝트 기본 구조만 있고 기능은 아직 없습니다.
 
-## 기술 구성 (예정)
+## 기술 구성
 
-- 프론트엔드: React, TypeScript, MapLibre GL 또는 카카오맵
-- 백엔드: Spring Boot
-- DB: PostgreSQL, PostGIS
+- 프론트엔드: React 19, TypeScript, Vite, 카카오맵
+- 백엔드: Spring Boot 4.2, Java 17, Gradle
+- DB: PostgreSQL 17, PostGIS 3.5 (Docker)
+
+## 실행 방법
+
+필요한 도구: Java 17, Node.js, Docker
+
+```bash
+# 백엔드: Docker로 DB를 자동으로 띄우고 8080 포트에서 실행
+cd backend
+./gradlew bootRun
+```
+
+```bash
+# 프론트엔드: 5173 포트에서 실행, /api 요청은 백엔드로 전달
+cd frontend
+npm install
+npm run dev
+```
+
+API 키는 저장소 맨 위 폴더의 `.env`에 둡니다. 이 파일은 Git에 올리지 않습니다.
 
 ## 설계 문서
 
