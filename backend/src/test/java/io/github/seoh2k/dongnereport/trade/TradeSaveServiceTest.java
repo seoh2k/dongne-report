@@ -23,7 +23,7 @@ class TradeSaveServiceTest {
 
     @BeforeEach
     void cleanTables() {
-        jdbc.sql("TRUNCATE apt_trade, complex RESTART IDENTITY CASCADE").update();
+        jdbc.sql("TRUNCATE apt_trade, complex, complex_group RESTART IDENTITY CASCADE").update();
     }
 
     @Test
@@ -38,6 +38,8 @@ class TradeSaveServiceTest {
         assertThat(second.unchanged()).isEqualTo(2);
         assertThat(count("apt_trade")).isEqualTo(2);
         assertThat(count("complex")).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT g.name FROM complex c JOIN complex_group g ON g.id = c.group_id")
+                .query(String.class).single()).isEqualTo("래미안하이어스");
     }
 
     @Test

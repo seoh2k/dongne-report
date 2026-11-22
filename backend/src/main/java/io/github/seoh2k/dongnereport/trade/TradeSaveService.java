@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.github.seoh2k.dongnereport.complex.ComplexGroupService;
 import io.github.seoh2k.dongnereport.external.molit.RawTrade;
 
 /**
@@ -23,10 +24,12 @@ public class TradeSaveService {
 
     private final JdbcClient jdbc;
     private final TradeNormalizer normalizer;
+    private final ComplexGroupService groupService;
 
-    public TradeSaveService(JdbcClient jdbc, TradeNormalizer normalizer) {
+    public TradeSaveService(JdbcClient jdbc, TradeNormalizer normalizer, ComplexGroupService groupService) {
         this.jdbc = jdbc;
         this.normalizer = normalizer;
+        this.groupService = groupService;
     }
 
     @Transactional
@@ -49,7 +52,7 @@ public class TradeSaveService {
                 log.warn("저장할 수 없는 거래를 건너뜀: aptSeq={} 이유={}", raw.aptSeq(), e.getMessage());
                 continue;
             }
-            long complexId = complexIds.computeIfAbsent(row.aptSeq(), seq -> upsertComplex(row));
+            long complexId = complexIds.computeIfAbsent(row.aptSeq(), seq -> saveComplex(row));
             int occurrence = occurrences.merge(row.baseKey(), 1, Integer::sum);
             String naturalKey = row.baseKey() + "#" + occurrence;
 
@@ -60,6 +63,13 @@ public class TradeSaveService {
             }
         }
         return new MonthSaveResult(rawTrades.size(), inserted, updated, unchanged, skipped);
+    }
+
+    /** 단지를 저장하고, 사용자에게 보여줄 단지 묶음에 연결한다. */
+    private long saveComplex(TradeRow row) {
+        long complexId = upsertComplex(row);
+        groupService.assign(complexId, row.aptSeq(), row.complexName(), row.sggCode(), row.umdName());
+        return complexId;
     }
 
     private long upsertComplex(TradeRow row) {

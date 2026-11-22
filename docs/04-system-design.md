@@ -70,6 +70,7 @@ flowchart LR
 
 ```mermaid
 erDiagram
+    complex_group ||--|{ complex : groups
     complex ||--o{ apt_trade : has
     complex ||--o| complex_location : has
     complex }o--o| kapt_complex : "linked to"
@@ -85,7 +86,21 @@ erDiagram
         int build_year
         varchar kapt_code FK "연결된 경우만"
         varchar link_status "LINKED, AMBIGUOUS, NONE"
+        bigint group_id FK "보여주는 단지 묶음"
         timestamp updated_at
+    }
+    complex_group {
+        bigint id PK
+        char sgg_code
+        varchar umd_name
+        varchar group_key "묶는 기준"
+        varchar name "동 번호를 뺀 표시 이름"
+    }
+    complex_group_override {
+        varchar apt_seq PK
+        varchar group_key
+        varchar name
+        varchar reason
     }
     complex_location {
         bigint complex_id PK
@@ -155,6 +170,7 @@ erDiagram
 ```
 
 - **`complex`가 기준이다:** 결정 002에 따라 실거래 단지를 기준으로 삼고, `kapt_complex`는 연결된 경우에만 붙는다.
+- **사용자에게는 `complex_group`을 보여준다:** 결정 004에 따라 동별로 나뉜 실거래 단지를 하나로 묶는다. 검색과 리포트, 리포트 주소의 id는 묶음 기준이다. 규칙이 틀리는 단지는 `complex_group_override`로 직접 지정한다.
 - **좌표를 별도 테이블로 둔다:** 결정 003의 갱신형 캐시라서 제공처, 변환 시각, 만료 시각을 함께 관리한다.
 - **학교, 역, 정류장은 단지와 관계를 저장하지 않는다:** 거리는 PostGIS로 조회할 때 계산한다. 공간 인덱스(GiST)를 `location`에 건다.
 - **`apt_trade.natural_key`:** 단지, 계약일, 금액, 전용면적, 층, 동을 이어 만든다. 같은 날 같은 조건의 거래가 다른 동에서 있을 수 있어 동을 넣는다. 동은 화면과 API 응답에 내보내지 않는다. 같은 달 응답 안에서 모든 값이 같은 거래가 여러 건이면 `#1`, `#2`처럼 순번을 붙인다. 같은 달을 다시 받아도 같은 순번이 나와 중복 저장되지 않는다.
@@ -196,6 +212,7 @@ erDiagram
 | 짧은 검색어 | 공백을 뺀 검색어가 2자 미만이면 400 오류, "두 글자 이상 입력해 주세요" |
 
 - `roadAddress`는 도로명으로 검색했을 때 왜 그 단지가 나왔는지 보여주려고 넣었다.
+- `id`는 단지 묶음(`complex_group`)의 id다. 묶음에 건물이 여러 곳이면 이름은 동 번호를 뺀 이름이고, `roadAddress`와 `buildYear`는 거래가 가장 많은 건물의 값이다. 도로명 검색은 묶음에 속한 모든 건물의 도로명으로 찾는다.
 
 ### 단지 기본 정보
 

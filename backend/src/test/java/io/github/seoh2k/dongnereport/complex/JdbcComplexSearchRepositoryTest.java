@@ -24,9 +24,12 @@ class JdbcComplexSearchRepositoryTest {
     @Autowired
     JdbcClient jdbc;
 
+    @Autowired
+    ComplexGroupService groupService;
+
     @BeforeEach
     void seed() {
-        jdbc.sql("TRUNCATE apt_trade, complex RESTART IDENTITY CASCADE").update();
+        jdbc.sql("TRUNCATE apt_trade, complex, complex_group RESTART IDENTITY CASCADE").update();
         insert("41410-1", "래미안하이어스", "산본동", "금산로 91", 2010);
         insert("41410-2", "래미안 퍼스트하이", "당동", "당동로 10", 2015);
         insert("41410-3", "주공9단지금강", "산본동", "고산로517번길 20", 1993);
@@ -34,6 +37,24 @@ class JdbcComplexSearchRepositoryTest {
         insert("41410-5", "SK VIEW", "당정동", "당정역로 5", 2020);
         insert("41410-6", "산본e편한세상", "산본동", "군포로 100", 2008);
         insert("41410-7", "행복100%아파트", "부곡동", "부곡로 1", 2001);
+        insert("41410-8", "대원칸타빌(102동)", "당정동", "당정역로76번길 8", 2009);
+        insert("41410-9", "대원칸타빌(103동)", "당정동", "당정역로64번길 9", 2009);
+        groupService.regroupAll();
+    }
+
+    @Test
+    void buildingsOfOneComplexAppearOnceWithCleanedName() {
+        assertThat(names(repository.search("대원칸타빌", 10))).containsExactly("대원칸타빌");
+    }
+
+    @Test
+    void findsGroupByAnyMemberRoadAddress() {
+        assertThat(names(repository.search("당정역로64번길", 10))).containsExactly("대원칸타빌");
+    }
+
+    @Test
+    void buildingNumberIsNotExposedInName() {
+        assertThat(repository.search("102동", 10)).isEmpty();
     }
 
     @Test
