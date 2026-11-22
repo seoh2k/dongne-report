@@ -1,7 +1,11 @@
 # 로컬 개발용 DB. bootRun을 실행하면 Spring Boot가 자동으로 띄운다.
 services:
   postgres:
-    image: 'postgis/postgis:17-3.5'
+    build: ./docker/postgis
+    image: 'dongne-postgis:17'
+    labels:
+      # 직접 빌드한 이미지라 Spring Boot가 PostgreSQL임을 알 수 있게 표시한다.
+      org.springframework.boot.service-connection: postgres
     environment:
       - 'POSTGRES_DB=dongne'
       - 'POSTGRES_USER=dongne'

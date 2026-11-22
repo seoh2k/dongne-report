@@ -8,7 +8,7 @@
 
 - 프론트엔드: React 19, TypeScript, Vite, 카카오맵
 - 백엔드: Spring Boot 4.2, Java 17, Gradle
-- DB: PostgreSQL 17, PostGIS 3.5 (Docker)
+- DB: PostgreSQL 17, PostGIS 3.7 (Docker, Apple Silicon에서도 돌도록 공식 postgres 이미지에 PostGIS를 설치해 빌드)
 
 ## 실행 방법
 
@@ -18,6 +18,12 @@
 # 백엔드: Docker로 DB를 자동으로 띄우고 8080 포트에서 실행
 cd backend
 ./gradlew bootRun
+```
+
+```bash
+# 백엔드 테스트: 개발 DB와 분리된 임시 DB를 Testcontainers로 띄워서 실행
+cd backend
+./gradlew test
 ```
 
 ```bash
