@@ -1,0 +1,53 @@
+# 동네 리포트
+
+아파트를 검색하면 실거래가, 가까운 학교, 교통 정보를 한 장으로 정리해 주는 서비스. 개인 포트폴리오이자 설계 공부용 프로젝트다.
+
+## 먼저 읽을 문서
+
+- `docs/01-requirements.md`: 주 사용자, 첫 버전 범위, 완성 기준
+- `docs/02-api-research.md`: 외부 데이터의 제공 범위, 호출 결과, 주의점
+- `docs/03-screens.md`: 검색, 리포트, 지도 화면과 항목별 상태
+- `docs/04-system-design.md`: 구성도, 수집 배치, ERD, API 명세
+- `docs/decisions/`: 설계 결정 기록. 결정을 바꾸면 기존 파일을 고치지 말고 새 번호로 추가한다
+
+## 작업 방식
+
+- 사용자는 설계를 배우면서 만들고 싶어 한다. 설계 판단이 필요한 곳은 바로 정하지 말고, 선택지와 추천을 설명한 뒤 사용자가 고르게 한다.
+- 문서, 주석, 커밋 메시지, 사용자 안내는 한국어로 쓴다.
+- 커밋과 푸시는 사용자가 요청할 때만 한다. 브랜치는 `main` 하나를 쓴다.
+- 확인하지 않은 것은 확인했다고 말하지 않는다. 외부 API의 조건이나 동작은 문서나 실제 호출로 확인하고, 못 했으면 그렇게 적는다.
+
+## 구성과 실행
+
+- `backend/`: Spring Boot 4.2, Java 17, Gradle. 패키지 `io.github.seoh2k.dongnereport`
+- `frontend/`: React 19, TypeScript, Vite. 개발 서버가 `/api`를 `localhost:8080`으로 넘긴다
+- DB: PostgreSQL 17 + PostGIS 3.7. `backend/docker/postgis/Dockerfile`로 빌드한다. 공식 `postgis/postgis` 이미지는 Apple Silicon용이 없어서 쓰지 않는다
+
+```bash
+cd backend && ./gradlew bootRun     # DB(compose.yaml)를 자동으로 띄운다
+cd backend && ./gradlew test        # Testcontainers로 임시 DB를 띄운다. Docker 필요
+cd frontend && npm run dev
+cd frontend && npm run build && npm run lint
+```
+
+- Docker Desktop의 `docker` 명령어는 `~/.docker/bin`에 있다. 셸에서 찾지 못하면 `export PATH="$HOME/.docker/bin:$PATH"`를 붙인다.
+- Java 17이 기본이 아닐 수 있다. 필요하면 `JAVA_HOME=$(/usr/libexec/java_home -v 17)`을 붙인다.
+
+## 지켜야 할 규칙
+
+- **비밀 값:** API 키는 맨 위 폴더의 `.env`에만 둔다(`DATA_GO_KR_API_KEY`, `KAKAO_REST_API_KEY`). Git에 올리지 않고, 키 값을 출력하거나 로그, 예외 메시지, 문서에 남기지 않는다. 외부 API 오류 메시지에는 요청 주소를 넣지 않는다.
+- **DB 구조:** 테이블은 Flyway 마이그레이션(`backend/src/main/resources/db/migration`)으로만 바꾼다. JPA는 `ddl-auto=validate`다. 이미 적용된 마이그레이션 파일은 고치지 않는다.
+- **조회와 수집 분리:** 사용자 요청은 우리 DB만 읽는다. 외부 API는 배치에서만 부르고, 외부 호출은 저장 트랜잭션 밖에서 끝낸다.
+- **외부 응답 검증:** 공공데이터포털은 HTTP 200으로 오류 본문을 보내기도 한다. 본문의 결과 코드를 확인하고, 일시 오류만 재시도한다.
+- **외부 연동은 인터페이스 뒤에:** 예: `TradeSource`. 테스트에서는 가짜 구현으로 바꾼다.
+- **다시 실행해도 같은 결과:** 수집은 같은 대상을 여러 번 실행해도 중복이 생기면 안 된다. 실거래는 `natural_key`로 판별한다.
+- **개인정보:** 거래의 동(`apt_dong`)은 중복 판별에만 쓰고 화면과 API 응답에 내보내지 않는다. 소유자나 거주자를 추정할 수 있는 정보를 보여주지 않는다.
+- **표시 원칙:** 거리는 직선거리로, 학교는 "가까운 학교"로 표시한다(배정 학교 아님). 좋다, 나쁘다 같은 평가 문구를 쓰지 않는다.
+- **테스트:** DB가 필요한 테스트는 `@IntegrationTest`를 붙인다. 테스트는 실제 외부 API를 부르지 않는다.
+
+## 진행 상황 (2026-11-22)
+
+- 끝남: 요구사항, API 조사, 화면 설계, 시스템 설계, 프로젝트 생성, 실거래 수집 배치
+- 실거래: 군포시(41410) 2023-12 ~ 2026-11, 10,305건을 개발 DB에 수집했다
+- 다음: 단지 검색 API와 검색 화면 → 리포트의 실거래 목록 → 학교, 교통, 차트, 지도
+- 확인할 것: 모든 값이 같은 거래 약 1%의 원인(`docs/02-api-research.md`), 카카오 좌표 장기 저장 조건(결정 003)
