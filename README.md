@@ -35,6 +35,18 @@ npm run dev
 
 API 키는 저장소 맨 위 폴더의 `.env`에 둡니다. 이 파일은 Git에 올리지 않습니다.
 
+## 실거래 수집
+
+백엔드가 실행 중이면 매일 새벽 4시에 최근 3개월 실거래를 다시 받습니다. 처음 한 번은 3년치를 받아야 합니다.
+
+```bash
+# 3년치 수집: 시작할 때 한 번 받고, 이후에는 평소처럼 실행된다
+cd backend
+./gradlew bootRun --args='--dongne.ingest.trade.backfill-on-startup=true'
+```
+
+수집 결과는 DB의 `ingest_run` 테이블에 지역과 거래월별로 남습니다.
+
 ## 설계 문서
 
 | 순서 | 문서 | 내용 |

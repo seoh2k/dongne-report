@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<response>
+  <header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header>
+  <body>
+    <items>
+      <item>
+        <aptDong> </aptDong><aptNm>래미안하이어스</aptNm><aptSeq>41410-1322</aptSeq>
+        <buildYear>2010</buildYear><cdealType> </cdealType><dealAmount>111,000</dealAmount>
+        <dealDay>29</dealDay><dealMonth>9</dealMonth><dealYear>2026</dealYear>
+        <excluUseAr>84.97</excluUseAr><floor>20</floor><jibun>1240</jibun>
+        <roadNm>금산로</roadNm><roadNmBonbun>00091</roadNmBonbun><roadNmBubun>00000</roadNmBubun>
+        <sggCd>41410</sggCd><umdNm>산본동</umdNm>
+      </item>
+      <item>
+        <aptDong>1016</aptDong><aptNm>주몽2-10</aptNm><aptSeq>41410-56</aptSeq>
+        <buildYear>1996</buildYear><cdealType>O</cdealType><dealAmount>24,600</dealAmount>
+        <dealDay>30</dealDay><dealMonth>9</dealMonth><dealYear>2026</dealYear>
+        <excluUseAr>37.67</excluUseAr><floor>14</floor><jibun>1120</jibun>
+        <roadNm>광정로</roadNm><roadNmBonbun>00122</roadNmBonbun><roadNmBubun>00003</roadNmBubun>
+        <sggCd>41410</sggCd><umdNm>산본동</umdNm>
+      </item>
+    </items>
+    <numOfRows>1000</numOfRows><pageNo>1</pageNo><totalCount>2</totalCount>
+  </body>
+</response>
