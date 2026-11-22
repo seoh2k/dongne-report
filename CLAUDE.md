@@ -29,6 +29,7 @@
 cd backend && ./gradlew bootRun     # DB(compose.yaml)를 자동으로 띄운다
 cd backend && ./gradlew test        # Testcontainers로 임시 DB를 띄운다. Docker 필요
 cd frontend && npm run dev
+cd frontend && npm test             # Vitest + Testing Library, 백엔드 없이 fetch를 가짜로 바꿔 실행
 cd frontend && npm run build && npm run lint
 ```
 
@@ -50,7 +51,7 @@ cd frontend && npm run build && npm run lint
 
 ## 진행 상황 (2026-11-22)
 
-- 끝남: 요구사항, API 조사, 화면 설계, 시스템 설계, 프로젝트 생성, 실거래 수집 배치, 단지 검색 API
+- 끝남: 요구사항, API 조사, 화면 설계, 시스템 설계, 프로젝트 생성, 실거래 수집 배치, 단지 검색 API, 검색 화면
 - 실거래: 군포시(41410) 2023-12 ~ 2026-11, 10,305건을 개발 DB에 수집했다
-- 다음: 검색 화면 → 리포트의 실거래 목록 → 학교, 교통, 차트, 지도
+- 다음: 리포트의 단지 정보와 실거래 목록 → 학교, 교통, 차트, 지도
 - 확인할 것: 모든 값이 같은 거래 약 1%의 원인(`docs/02-api-research.md`), 카카오 좌표 장기 저장 조건(결정 003)

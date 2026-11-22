@@ -1,9 +1,18 @@
+import { BrowserRouter, Route, Routes } from 'react-router'
+
+import { NotFoundPage } from './pages/NotFoundPage'
+import { ReportPage } from './pages/ReportPage'
+import { SearchPage } from './pages/SearchPage'
+
 function App() {
   return (
-    <main className="app">
-      <h1>동네 리포트</h1>
-      <p>아파트 실거래가, 학교, 교통을 한 장으로 확인하세요</p>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<SearchPage />} />
+        <Route path="/report/:id" element={<ReportPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
 

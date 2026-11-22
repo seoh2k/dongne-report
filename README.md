@@ -33,6 +33,12 @@ npm install
 npm run dev
 ```
 
+```bash
+# 프론트엔드 테스트
+cd frontend
+npm test
+```
+
 API 키는 저장소 맨 위 폴더의 `.env`에 둡니다. 이 파일은 Git에 올리지 않습니다.
 
 ## 실거래 수집
