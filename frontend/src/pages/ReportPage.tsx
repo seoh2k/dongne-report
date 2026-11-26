@@ -1,16 +1,101 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
-/** 리포트 화면은 다음 단계에서 만든다. 지금은 검색에서 이동이 되는지만 확인한다. */
+import { getComplex, type ComplexDetail } from '../api/complexes'
+import { ApiError } from '../api/http'
+import { NotFoundPage } from './NotFoundPage'
+import { TradeSection } from './report/TradeSection'
+
+/** 어떤 단지의 응답인지 함께 기억한다. notFound는 404, failed는 그 밖의 오류다. */
+type DetailOutcome =
+  | { id: number; detail: ComplexDetail }
+  | { id: number; notFound: true }
+  | { id: number; failed: true }
+
+/**
+ * 리포트 화면. 항목마다 따로 불러와서, 한 항목이 실패해도 다른 항목은 보여준다.
+ * 지금은 단지 기본 정보와 실거래가까지 있다. 차트, 학교, 교통은 다음 단계에서 붙인다.
+ */
 export function ReportPage() {
-  const { id } = useParams()
+  const params = useParams()
+  const id = parseId(params.id)
+
+  if (id === null) {
+    return <NotFoundPage />
+  }
+  // 다른 단지로 이동하면 면적 선택 같은 화면 상태를 처음부터 다시 시작한다.
+  return <Report key={id} id={id} />
+}
+
+function Report({ id }: { id: number }) {
+  const [outcome, setOutcome] = useState<DetailOutcome | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getComplex(id, controller.signal)
+      .then((detail) => setOutcome({ id, detail }))
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) {
+          return
+        }
+        if (error instanceof ApiError && error.status === 404) {
+          setOutcome({ id, notFound: true })
+        } else {
+          setOutcome({ id, failed: true })
+        }
+      })
+    return () => controller.abort()
+  }, [id])
+
+  if (outcome && 'notFound' in outcome) {
+    return (
+      <main className="page">
+        <Link to="/" className="back-link">
+          ← 검색으로
+        </Link>
+        <h1>단지를 찾을 수 없어요</h1>
+        <p className="muted">주소가 바뀌었거나 없는 단지예요. 검색에서 다시 찾아 주세요.</p>
+      </main>
+    )
+  }
+
+  // 단지 정보를 불러오지 못하면 화면 설계에 따라 그 칸만 숨기고, 실거래가는 그대로 보여준다.
+  const detail = outcome && 'detail' in outcome ? outcome.detail : null
 
   return (
     <main className="page">
       <Link to="/" className="back-link">
         ← 검색으로
       </Link>
-      <h1>리포트</h1>
-      <p className="muted">단지 {id}번의 리포트는 준비 중이에요.</p>
+
+      {outcome === null && <p className="muted">불러오는 중…</p>}
+      {detail && <ComplexHeader detail={detail} />}
+
+      <TradeSection complexId={id} />
     </main>
   )
+}
+
+function ComplexHeader({ detail }: { detail: ComplexDetail }) {
+  const facts = [
+    detail.buildYear ? `${detail.buildYear}년 준공` : null,
+    detail.householdCount ? `${detail.householdCount.toLocaleString('ko-KR')}세대` : null,
+  ].filter(Boolean)
+
+  return (
+    <header className="report-header">
+      <h1>{detail.name}</h1>
+      <p className="muted">{detail.roadAddress}</p>
+      {facts.length > 0 && <p className="muted">{facts.join(' · ')}</p>}
+    </header>
+  )
+}
+
+/** 주소의 단지 ID가 양의 정수가 아니면 서버에 묻지 않고 없는 페이지로 처리한다. */
+function parseId(raw: string | undefined): number | null {
+  if (!raw || !/^\d+$/.test(raw)) {
+    return null
+  }
+  const id = Number(raw)
+  return Number.isSafeInteger(id) && id > 0 ? id : null
 }

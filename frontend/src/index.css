@@ -117,3 +117,129 @@ body {
   color: var(--accent);
   text-decoration: none;
 }
+
+/* 리포트 화면 */
+.report-header h1 {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+}
+
+.report-header p {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+}
+
+.report-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.report-section h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+
+/* 면적 탭이 화면 폭을 넘으면 가로로 스크롤한다. */
+.area-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.area-tab {
+  flex: none;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.area-tab[aria-selected='true'] {
+  color: #ffffff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.price-range {
+  margin: 16px 0 8px;
+}
+
+.trade-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.trade-table th {
+  padding: 6px 4px;
+  font-weight: 500;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.trade-table td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--surface-hover);
+}
+
+.trade-amount {
+  font-weight: 600;
+}
+
+.text-button {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.more-button {
+  margin-top: 12px;
+}
+
+.section-error p {
+  margin: 12px 0 4px;
+}
+
+.source-note {
+  margin-top: 16px;
+  font-size: 0.8rem;
+}
+
+/* 가격 추이 차트 */
+.price-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 16px;
+}
+
+.chart-grid {
+  stroke: var(--surface-hover);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.chart-label {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.chart-dot {
+  fill: var(--accent);
+  fill-opacity: 0.55;
+  stroke: var(--accent);
+  stroke-width: 0.5;
+}
