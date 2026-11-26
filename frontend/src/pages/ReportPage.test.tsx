@@ -327,6 +327,29 @@ describe('ReportPage', () => {
     expect(await screen.findByText('9억 2천 ~ 11억 1천')).toBeInTheDocument()
   })
 
+  it('단지 좌표가 있으면 지도 보기 링크를 보여준다', async () => {
+    mockApi({
+      '/api/complexes/24': () => json(200, { ...detail, location: { lat: 37.3693, lng: 126.9369 } }),
+      '/api/complexes/24/trades': () => json(200, report()),
+    })
+
+    renderAt('/report/24')
+
+    expect(await screen.findByRole('link', { name: '지도 보기' })).toHaveAttribute('href', '/report/24/map')
+  })
+
+  it('단지 좌표가 없으면 지도 보기 링크가 없다', async () => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+    })
+
+    renderAt('/report/24')
+
+    expect(await screen.findByRole('heading', { name: '래미안하이어스' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '지도 보기' })).not.toBeInTheDocument()
+  })
+
   it('주소의 단지 ID가 숫자가 아니면 요청하지 않는다', () => {
     const fetchMock = mockApi({})
 

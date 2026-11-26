@@ -91,6 +91,12 @@ function ComplexHeader({ detail }: { detail: ComplexDetail }) {
       <h1>{detail.name}</h1>
       <p className="muted">{detail.roadAddress}</p>
       {facts.length > 0 && <p className="muted">{facts.join(' · ')}</p>}
+      {/* 지도는 단지 좌표가 있어야 그릴 수 있다. 지도는 리포트를 열 때가 아니라 이 링크를 눌렀을 때 불러온다 */}
+      {detail.location && (
+        <Link to={`/report/${detail.id}/map`} className="map-link">
+          지도 보기
+        </Link>
+      )}
     </header>
   )
 }
