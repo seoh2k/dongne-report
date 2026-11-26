@@ -1,6 +1,7 @@
 package io.github.seoh2k.dongnereport.complex;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ class JdbcComplexDetailRepositoryTest {
 
     @BeforeEach
     void seed() {
-        jdbc.sql("TRUNCATE apt_trade, complex, complex_group RESTART IDENTITY CASCADE").update();
+        jdbc.sql("TRUNCATE complex_location, apt_trade, complex, complex_group RESTART IDENTITY CASCADE").update();
     }
 
     @Test
@@ -44,6 +45,22 @@ class JdbcComplexDetailRepositoryTest {
         assertThat(row.sggCode()).isEqualTo("41410");
         assertThat(row.roadAddress()).isEqualTo("당정역로64번길 9");
         assertThat(row.buildYear()).isEqualTo(2009);
+        assertThat(row.location()).isNull();
+    }
+
+    @Test
+    void usesLocationOfRepresentativeBuilding() {
+        long b102 = insertComplex("41410-8", "대원칸타빌(102동)", "당정역로76번길 8");
+        long b103 = insertComplex("41410-9", "대원칸타빌(103동)", "당정역로64번길 9");
+        groupService.regroupAll();
+        insertTrade(b103, false, "a");
+        insertLocation(b102, 37.1, 126.1);
+        insertLocation(b103, 37.3557, 126.9466);
+
+        ComplexDetailRepository.Row row = repository.find(groupIdOf(b102)).orElseThrow();
+
+        assertThat(row.location().lat()).isCloseTo(37.3557, within(1e-9));
+        assertThat(row.location().lng()).isCloseTo(126.9466, within(1e-9));
     }
 
     @Test
@@ -66,6 +83,18 @@ class JdbcComplexDetailRepositoryTest {
                 .param("road", road)
                 .query(Long.class)
                 .single();
+    }
+
+    private void insertLocation(long complexId, double lat, double lng) {
+        jdbc.sql("""
+                        INSERT INTO complex_location (complex_id, location, source, address_used, expires_at)
+                        VALUES (:id, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, 'TEST', '주소',
+                                now() + interval '30 days')
+                        """)
+                .param("id", complexId)
+                .param("lat", lat)
+                .param("lng", lng)
+                .update();
     }
 
     private void insertTrade(long complexId, boolean cancelled, String key) {

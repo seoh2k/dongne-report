@@ -24,3 +24,15 @@ export function formatDate(isoDate: string): string {
 export function formatArea(area: number): string {
   return `${area}㎡`
 }
+
+/**
+ * 직선거리 표시(화면 설계). 1km 미만은 50m 단위로 반올림해 "약 300m",
+ * 1km 이상은 소수 한 자리로 "약 1.2km". 반올림해서 1,000m가 되면 km로 쓴다.
+ */
+export function formatDistance(meters: number): string {
+  const rounded = Math.max(50, Math.round(meters / 50) * 50)
+  if (rounded < 1000) {
+    return `약 ${rounded}m`
+  }
+  return `약 ${(meters / 1000).toFixed(1)}km`
+}

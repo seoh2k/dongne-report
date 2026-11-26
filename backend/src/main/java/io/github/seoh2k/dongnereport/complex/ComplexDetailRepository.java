@@ -2,10 +2,12 @@ package io.github.seoh2k.dongnereport.complex;
 
 import java.util.Optional;
 
+import io.github.seoh2k.dongnereport.common.GeoPoint;
+
 public interface ComplexDetailRepository {
 
     /**
-     * 단지 묶음 하나의 기본 정보를 찾는다. 주소와 준공연도는 묶음에서 해제되지 않은 거래가 가장 많은 건물의 값이다.
+     * 단지 묶음 하나의 기본 정보를 찾는다. 주소, 준공연도, 좌표는 묶음에서 해제되지 않은 거래가 가장 많은 건물의 값이다.
      * 묶음이 없거나 속한 건물이 없으면 빈 값이다.
      */
     Optional<Row> find(long groupId);
@@ -18,6 +20,7 @@ public interface ComplexDetailRepository {
             String umdName,
             String jibun,
             String roadAddress,
-            Integer buildYear) {
+            Integer buildYear,
+            GeoPoint location) {
     }
 }

@@ -243,3 +243,54 @@ body {
   stroke: var(--accent);
   stroke-width: 0.5;
 }
+
+/* 학교, 교통처럼 "항목 이름 | 값 목록"으로 된 칸 */
+.fact-list {
+  margin: 0;
+}
+
+.fact-row {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--surface-hover);
+}
+
+.fact-row dt {
+  flex: none;
+  width: 52px;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fact-row dd {
+  flex: 1;
+  margin: 0;
+}
+
+.fact-row ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fact-row li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fact-row li + li {
+  margin-top: 4px;
+}
+
+.fact-distance {
+  flex: none;
+  color: var(--muted);
+}
+
+.notice {
+  margin: 12px 0 0;
+  font-size: 0.85rem;
+}

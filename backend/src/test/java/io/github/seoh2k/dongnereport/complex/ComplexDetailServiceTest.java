@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.seoh2k.dongnereport.common.GeoPoint;
 import io.github.seoh2k.dongnereport.common.NotFoundException;
 
 class ComplexDetailServiceTest {
@@ -33,11 +34,19 @@ class ComplexDetailServiceTest {
     }
 
     @Test
-    void householdCountAndLocationAreNotCollectedYet() {
+    void householdCountIsNotCollectedYet() {
         ComplexDetail detail = serviceReturning(row("41410", "산본동", "1150", "금산로 91")).get(12);
 
         assertThat(detail.householdCount()).isNull();
-        assertThat(detail.location()).isNull();
+    }
+
+    @Test
+    void passesLocationThrough() {
+        GeoPoint point = new GeoPoint(37.3693, 126.9369);
+        ComplexDetailRepository.Row row = new ComplexDetailRepository.Row(
+                12, "래미안하이어스", "41410", "산본동", "1150", "금산로 91", 2010, point);
+
+        assertThat(serviceReturning(row).get(12).location()).isEqualTo(point);
     }
 
     @Test
@@ -52,6 +61,6 @@ class ComplexDetailServiceTest {
     }
 
     private static ComplexDetailRepository.Row row(String sgg, String umd, String jibun, String road) {
-        return new ComplexDetailRepository.Row(12, "래미안하이어스", sgg, umd, jibun, road, 2010);
+        return new ComplexDetailRepository.Row(12, "래미안하이어스", sgg, umd, jibun, road, 2010, null);
     }
 }

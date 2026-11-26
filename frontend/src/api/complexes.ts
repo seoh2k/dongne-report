@@ -58,3 +58,63 @@ export function getTrades(id: number, areaGroup: number | null, signal?: AbortSi
   const query = areaGroup === null ? '' : `?${new URLSearchParams({ areaGroup: String(areaGroup) })}`
   return getJson<TradeReport>(`/api/complexes/${id}/trades${query}`, signal)
 }
+
+export interface NearbySchool {
+  name: string
+  /** 단지 대표 좌표에서 잰 직선거리(미터) */
+  distanceM: number
+  lat: number
+  lng: number
+}
+
+/** 리포트의 가까운 학교 항목. 배정 학교가 아니다. */
+export interface SchoolReport {
+  /** 단지 좌표가 없으면 false이고 목록은 모두 비어 있다 */
+  located: boolean
+  elementary: NearbySchool[]
+  middle: NearbySchool[]
+  high: NearbySchool[]
+  /** 학교 자료 기준일. 학교 자료를 아직 넣지 않았으면 null */
+  baseDate: string | null
+}
+
+export function getSchools(id: number, signal?: AbortSignal) {
+  return getJson<SchoolReport>(`/api/complexes/${id}/schools`, signal)
+}
+
+export interface NearbyStation {
+  name: string
+  /** 같은 역에 서는 노선. 가까운 줄 순서 */
+  lines: string[]
+  distanceM: number
+  lat: number
+  lng: number
+}
+
+export interface BusStop {
+  name: string
+  distanceM: number
+  lat: number
+  lng: number
+}
+
+/** 리포트의 교통 항목. 거리는 모두 직선거리 */
+export interface TransitReport {
+  /** 단지 좌표가 없으면 false이고 목록은 모두 비어 있다 */
+  located: boolean
+  /** 2km 안에서 가까운 역 두 곳까지 */
+  stations: NearbyStation[]
+  bus: {
+    countWithin500m: number
+    nearestDistanceM: number | null
+    stops: BusStop[]
+  }
+  /** 역 자료 기준일. 역 자료를 아직 넣지 않았으면 null */
+  stationBaseDate: string | null
+  /** 버스정류장을 마지막으로 받은 날. 아직 받지 않았으면 null */
+  busBaseDate: string | null
+}
+
+export function getTransit(id: number, signal?: AbortSignal) {
+  return getJson<TransitReport>(`/api/complexes/${id}/transit`, signal)
+}

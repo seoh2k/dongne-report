@@ -58,9 +58,9 @@ flowchart LR
 |---|---|---|
 | 실거래 수집 | 매일 | 최근 3개월을 다시 받아 새 거래를 추가하고 해제 여부를 갱신한다. 처음에는 3년치를 한 번에 받는다 |
 | 단지 연결 | 매주 | 새 실거래 단지를 단지 목록과 주소로 연결한다 |
-| 좌표 갱신 | 매일 확인 | 만료된 좌표만 다시 변환한다. 만료 기간은 30일로 시작한다 |
-| 버스정류장 수집 | 매월 | 단지 좌표 기준 반경 500m 정류장을 받는다 |
-| 학교, 지하철역 적재 | 파일 갱신 시 | 내려받은 파일을 명령으로 적재한다 |
+| 좌표 갱신 | 매일(4시 30분) | 좌표가 없거나 만료된 건물만 변환한다. 만료 기간은 30일이다. 도로명 먼저, 못 찾으면 지번(결정 006). 처음에는 `dongne.ingest.location.refresh-on-startup=true`로 한 번 채운다 |
+| 버스정류장 수집 | 매월 2일 5시 | 단지 묶음 대표 좌표마다 반경 500m 정류장을 받아 넣거나 고친다. 60일 넘게 다시 보이지 않은 정류장은 조회에서 뺀다(결정 007). 처음에는 `dongne.ingest.bus-stop.ingest-on-startup=true`로 한 번 받는다 |
+| 학교, 지하철역 적재 | 파일 갱신 시 | 내려받은 파일을 명령으로 적재한다. 역은 XLSX를 엑셀에서 CSV로 저장해 `--dongne.load.station-file=파일 경로`로 넣는다(결정 007). 학교는 `--dongne.load.school-file=파일 경로`로 실행하면 표 전체를 그 파일로 바꾼다. 운영 중인 초, 중, 고만 넣고 분교도 넣는다 |
 
 - **최근 3개월을 다시 받는 이유:** 거래 신고는 계약 후 30일까지 들어오고, 해제 정보는 나중에 붙는다.
 - **같은 작업을 다시 실행해도 결과가 같아야 한다:** 실거래 자료에는 거래 고유번호가 없다. 여러 항목을 묶은 키로 중복을 막는다(ERD의 `apt_trade` 참고).
@@ -136,26 +136,28 @@ erDiagram
     school {
         varchar school_id PK
         varchar name
-        varchar level "초, 중, 고"
+        varchar level "ELEMENTARY, MIDDLE, HIGH"
+        boolean branch "분교 여부"
         varchar road_address
         geography location
         date base_date
+        timestamp loaded_at
     }
     station {
         bigint id PK
-        varchar station_code
-        varchar line_code
-        varchar name
+        varchar station_code "역번호, 비어 있을 수 있음"
+        varchar name "역 이름, 노선마다 한 줄"
         varchar line_name
         geography location
         date base_date
+        timestamp loaded_at
     }
     bus_stop {
         varchar node_id PK
         varchar name
         int city_code
         geography location
-        timestamp fetched_at
+        timestamp fetched_at "마지막으로 응답에 나온 시각"
     }
     ingest_run {
         bigint id PK
@@ -230,7 +232,7 @@ erDiagram
 ```
 
 - 단지 목록과 연결되지 않았으면 `householdCount`는 `null`이다.
-- 좌표가 없으면 `location`은 `null`이다.
+- 좌표가 없으면 `location`은 `null`이다. 좌표는 묶음에서 거래가 가장 많은 건물의 것이다(결정 006).
 - `roadAddress`는 묶음에서 거래가 가장 많은 건물의 도로명에 시도와 시군구를 붙인 값이다. 도로명이 없으면 법정동과 지번으로 쓴다.
 - 없는 단지면 404 오류, "단지를 찾을 수 없어요."
 
@@ -269,14 +271,18 @@ erDiagram
 
 ```json
 {
+  "located": true,
   "elementary": [ { "name": "○○초등학교", "distanceM": 312, "lat": 37.37, "lng": 126.93 } ],
   "middle": [],
   "high": [],
-  "baseDate": "2026-10-01"
+  "baseDate": "2026-03-20"
 }
 ```
 
-- 학교급별로 2km 안에서 가까운 순서로 두 곳까지 보낸다.
+- 학교급별로 2km 안에서 가까운 순서로 두 곳까지 보낸다. 거리는 단지 대표 좌표(결정 006)에서 잰 직선거리를 반올림한 미터다.
+- 단지 좌표가 아직 없으면 `located`가 `false`이고 목록은 모두 빈 배열이다.
+- `baseDate`는 학교 파일의 데이터기준일자다. 학교 파일을 아직 적재하지 않았으면 `null`이다.
+- 없는 단지면 404 오류.
 
 ### 교통
 
@@ -284,16 +290,25 @@ erDiagram
 
 ```json
 {
-  "stations": [ { "name": "산본역", "lineName": "안산과천선", "distanceM": 704, "lat": 37.358, "lng": 126.933 } ],
+  "located": true,
+  "stations": [
+    { "name": "산본역", "lines": ["4호선"], "distanceM": 704, "lat": 37.358, "lng": 126.933 },
+    { "name": "금정역", "lines": ["1호선", "4호선"], "distanceM": 1833, "lat": 37.372, "lng": 126.943 }
+  ],
   "bus": {
     "countWithin500m": 22,
     "nearestDistanceM": 88,
     "stops": [ { "name": "산본래미안아파트", "distanceM": 88, "lat": 37.3687, "lng": 126.9368 } ]
   },
-  "baseDate": "2026-11-01"
+  "stationBaseDate": "2024-12-31",
+  "busBaseDate": "2026-11-02"
 }
 ```
 
+- 역은 2km 안에서 가까운 두 곳까지다. 같은 역의 여러 노선은 한 곳으로 묶어 `lines`에 담는다(결정 007).
+- 버스는 반경 500m 안이고 최근 60일 안에 받은 정류장만 센다. `stops`는 그 정류장 전체를 가까운 순서로 담는다.
+- 단지 좌표가 아직 없으면 `located`가 `false`이고 목록은 비어 있다.
+- `stationBaseDate`는 역 파일의 데이터기준일자, `busBaseDate`는 정류장을 마지막으로 받은 날이다. 자료를 아직 넣지 않았으면 `null`이다.
 - 지도 화면은 이 응답과 학교 응답을 다시 써서 표시한다. 지도 전용 API는 만들지 않는다.
 
 ### 자료 기준일
@@ -321,6 +336,8 @@ erDiagram
 |---|---|---|---|
 | 지도 라이브러리 | 카카오맵 JavaScript SDK | 익숙한 한글 지도이고, 좌표 변환과 같은 카카오 앱을 쓴다 | 카카오 약관에 더 묶인다. JavaScript 키와 사이트 도메인 등록이 필요하고, 무료 쿼터를 좌표 변환과 나눠 쓸 수 있다 |
 | 차트 | 라이브러리 없이 SVG로 직접 그린다 | 점 하나씩 그리는 산점도 하나뿐이라 라이브러리가 필요 없고, 번들이 가볍다 | 축 눈금, 툴팁, 접근성을 직접 만든다. 차트 종류가 늘면 라이브러리를 다시 검토한다 |
+| 역 파일 형식 | XLSX를 엑셀에서 CSV로 저장해 적재 | 학교와 같은 CSV 읽기를 쓰고 라이브러리를 늘리지 않는다(결정 007) | 파일이 갱신될 때마다 사람이 변환한다 |
+| 학교 파일 적재 방법 | 서버 시작 옵션으로 파일 경로를 주면 적재 | 실거래 3년치 수집과 같은 방식이고, 관리용 API와 인증을 만들 필요가 없다 | 적재하려면 서버를 다시 시작해야 한다. 파일 내용 전체로 표를 바꾸므로 전국 파일을 써야 한다 |
 | 배치 도구 | `@Scheduled` | 작업이 다섯 개뿐이고 단순하다 | 재시작과 실행 기록을 직접 만든다(`ingest_run`). 작업이 복잡해지면 Spring Batch로 옮긴다 |
 | 거리 계산 시점 | 조회할 때 PostGIS로 계산 | 군포시 규모에서는 충분하고, 데이터가 바뀌어도 다시 계산할 필요가 없다 | 수도권으로 넓히고 느려지면 미리 계산하는 방식을 다시 검토한다 |
 | 리포트 주소의 단지 ID | 우리 DB의 숫자 ID | 짧고 외부 자료의 형식을 드러내지 않는다 | DB를 새로 만들면 ID가 바뀌어 공유 링크가 깨질 수 있다. 운영 DB는 지우고 다시 만들지 않는다 |

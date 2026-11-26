@@ -4,7 +4,9 @@ import { Link, useParams } from 'react-router'
 import { getComplex, type ComplexDetail } from '../api/complexes'
 import { ApiError } from '../api/http'
 import { NotFoundPage } from './NotFoundPage'
+import { SchoolSection } from './report/SchoolSection'
 import { TradeSection } from './report/TradeSection'
+import { TransitSection } from './report/TransitSection'
 
 /** 어떤 단지의 응답인지 함께 기억한다. notFound는 404, failed는 그 밖의 오류다. */
 type DetailOutcome =
@@ -14,7 +16,7 @@ type DetailOutcome =
 
 /**
  * 리포트 화면. 항목마다 따로 불러와서, 한 항목이 실패해도 다른 항목은 보여준다.
- * 지금은 단지 기본 정보와 실거래가까지 있다. 차트, 학교, 교통은 다음 단계에서 붙인다.
+ * 지금은 단지 기본 정보, 실거래가, 가까운 학교, 교통까지 있다. 지도는 다음 단계에서 붙인다.
  */
 export function ReportPage() {
   const params = useParams()
@@ -72,6 +74,8 @@ function Report({ id }: { id: number }) {
       {detail && <ComplexHeader detail={detail} />}
 
       <TradeSection complexId={id} />
+      <SchoolSection complexId={id} />
+      <TransitSection complexId={id} />
     </main>
   )
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatArea, formatDate, formatManwon } from './format'
+import { formatArea, formatDate, formatDistance, formatManwon } from './format'
 
 describe('formatManwon', () => {
   it.each([
@@ -24,5 +24,19 @@ describe('formatDate', () => {
 describe('formatArea', () => {
   it('실제 전용면적을 그대로 쓴다', () => {
     expect(formatArea(84.97)).toBe('84.97㎡')
+  })
+})
+
+describe('formatDistance', () => {
+  it.each([
+    [312, '약 300m'],
+    [326, '약 350m'],
+    [20, '약 50m'],
+    [974, '약 950m'],
+    [980, '약 1.0km'],
+    [1180, '약 1.2km'],
+    [2319, '약 2.3km'],
+  ])('%dm는 %s', (meters, expected) => {
+    expect(formatDistance(meters)).toBe(expected)
   })
 })

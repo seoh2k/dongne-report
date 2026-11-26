@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ComplexDetail, Trade, TradeReport } from '../api/complexes'
+import type { ComplexDetail, SchoolReport, Trade, TradeReport, TransitReport } from '../api/complexes'
 import { ReportPage } from './ReportPage'
 
 const detail: ComplexDetail = {
@@ -34,6 +34,34 @@ function report(overrides: Partial<TradeReport> = {}): TradeReport {
   }
 }
 
+function schools(overrides: Partial<SchoolReport> = {}): SchoolReport {
+  return {
+    located: true,
+    elementary: [
+      { name: '산본초등학교', distanceM: 312, lat: 37.37, lng: 126.93 },
+      { name: '양정초등학교', distanceM: 640, lat: 37.37, lng: 126.93 },
+    ],
+    middle: [{ name: '산본중학교', distanceM: 1180, lat: 37.37, lng: 126.93 }],
+    high: [],
+    baseDate: '2026-03-20',
+    ...overrides,
+  }
+}
+
+function transit(overrides: Partial<TransitReport> = {}): TransitReport {
+  return {
+    located: true,
+    stations: [
+      { name: '산본역', lines: ['4호선'], distanceM: 704, lat: 37.358, lng: 126.933 },
+      { name: '금정역', lines: ['1호선', '4호선'], distanceM: 1833, lat: 37.372, lng: 126.943 },
+    ],
+    bus: { countWithin500m: 22, nearestDistanceM: 88, stops: [] },
+    stationBaseDate: '2024-12-31',
+    busBaseDate: '2026-11-02',
+    ...overrides,
+  }
+}
+
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
     status,
@@ -43,8 +71,14 @@ function json(status: number, body: unknown) {
 
 /** 주소에 따라 다른 응답을 준다. 응답은 함수로 받아 요청마다 새 Response를 만든다. */
 function mockApi(routes: Record<string, () => Response>) {
+  // 학교 응답을 따로 정하지 않은 테스트는 학교가 없는 정상 응답을 받는다.
+  const withDefaults: Record<string, () => Response> = {
+    '/api/complexes/24/schools': () => json(200, schools({ elementary: [], middle: [], high: [] })),
+    '/api/complexes/24/transit': () => json(200, transit()),
+    ...routes,
+  }
   const fetchMock = vi.fn((url: string) => {
-    const handler = routes[url]
+    const handler = withDefaults[url]
     return Promise.resolve(handler ? handler() : json(500, { detail: 'no route' }))
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -197,6 +231,100 @@ describe('ReportPage', () => {
     renderAt('/report/999')
 
     expect(await screen.findByRole('heading', { name: '단지를 찾을 수 없어요' })).toBeInTheDocument()
+  })
+
+  it('가까운 학교를 학교급별로 직선거리와 함께 보여준다', async () => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+      '/api/complexes/24/schools': () => json(200, schools()),
+    })
+
+    renderAt('/report/24')
+
+    const section = (await screen.findByText('산본초등학교')).closest('section') as HTMLElement
+    expect(within(section).getByText('약 300m')).toBeInTheDocument()
+    expect(within(section).getByText('약 650m')).toBeInTheDocument()
+    expect(within(section).getByText('약 1.2km')).toBeInTheDocument()
+    expect(within(section).getByText('2km 안에 없음')).toBeInTheDocument()
+    expect(within(section).getByText('ⓘ 배정 학교와 다를 수 있어요')).toBeInTheDocument()
+    expect(within(section).getByText('학교 위치 · 2026.03.20 기준')).toBeInTheDocument()
+  })
+
+  it.each([
+    [schools({ elementary: [], middle: [], high: [] }), '2km 안에 학교 기록이 없어요'],
+    [schools({ located: false, elementary: [], middle: [] }), '단지 위치를 아직 확인하지 못해 거리를 계산할 수 없어요'],
+    [schools({ baseDate: null, elementary: [], middle: [] }), '학교 자료를 아직 준비하지 못했어요'],
+  ])('학교 목록이 없으면 이유에 맞는 안내를 보여준다 (%#)', async (body, message) => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+      '/api/complexes/24/schools': () => json(200, body),
+    })
+
+    renderAt('/report/24')
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
+  it('학교만 실패하면 실거래가는 그대로 보여준다', async () => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+      '/api/complexes/24/schools': () => json(500, { detail: '잠시 후 다시 시도해 주세요.' }),
+    })
+
+    renderAt('/report/24')
+
+    expect(await screen.findByText('학교 정보를 불러오지 못했어요')).toBeInTheDocument()
+    expect(await screen.findByText('9억 2천 ~ 11억 1천')).toBeInTheDocument()
+  })
+
+  it('지하철역 두 곳과 500m 안 버스정류장 요약을 보여준다', async () => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+    })
+
+    renderAt('/report/24')
+
+    const section = (await screen.findByText('산본역')).closest('section') as HTMLElement
+    expect(within(section).getByText('약 700m')).toBeInTheDocument()
+    expect(within(section).getByText('1호선 · 4호선')).toBeInTheDocument()
+    expect(within(section).getByText('약 1.8km')).toBeInTheDocument()
+    expect(within(section).getByText('정류장 22곳 (500m 안)')).toBeInTheDocument()
+    expect(within(section).getByText('약 100m')).toBeInTheDocument()
+    expect(within(section).getByText('역 위치 · 2024.12.31 기준 · 버스정류장 · 2026.11.02 수집')).toBeInTheDocument()
+  })
+
+  it.each([
+    [transit({ bus: { countWithin500m: 0, nearestDistanceM: null, stops: [] } }), '500m 안에 버스정류장 기록이 없어요'],
+    [transit({ busBaseDate: null, bus: { countWithin500m: 0, nearestDistanceM: null, stops: [] } }), '버스정류장 자료를 아직 준비하지 못했어요'],
+    [transit({ stations: [] }), '2km 안에 지하철역 기록이 없어요'],
+    [transit({ stationBaseDate: null, stations: [] }), '지하철역 자료를 아직 준비하지 못했어요'],
+  ])('교통 자료가 없으면 이유에 맞는 안내를 보여준다 (%#)', async (body, message) => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+      '/api/complexes/24/transit': () => json(200, body),
+    })
+
+    renderAt('/report/24')
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
+  it('교통만 실패하면 다른 항목은 그대로 보여준다', async () => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+      '/api/complexes/24/transit': () => json(500, { detail: '잠시 후 다시 시도해 주세요.' }),
+    })
+
+    renderAt('/report/24')
+
+    expect(await screen.findByText('교통 정보를 불러오지 못했어요')).toBeInTheDocument()
+    expect(await screen.findByText('9억 2천 ~ 11억 1천')).toBeInTheDocument()
   })
 
   it('주소의 단지 ID가 숫자가 아니면 요청하지 않는다', () => {
