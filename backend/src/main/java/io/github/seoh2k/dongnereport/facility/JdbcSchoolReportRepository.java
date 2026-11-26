@@ -86,10 +86,11 @@ public class JdbcSchoolReportRepository implements SchoolReportRepository {
                 .list();
     }
 
+    /** max()는 행이 없으면 null 한 줄을 돌려주는데 JdbcClient는 null 결과를 받지 않아서, 행이 없을 수 있는 쿼리로 쓴다. */
     @Override
     public Optional<LocalDate> findBaseDate() {
-        return Optional.ofNullable(jdbc.sql("SELECT max(base_date) FROM school")
+        return jdbc.sql("SELECT base_date FROM school WHERE base_date IS NOT NULL ORDER BY base_date DESC LIMIT 1")
                 .query((rs, rowNum) -> rs.getObject(1, LocalDate.class))
-                .single());
+                .optional();
     }
 }

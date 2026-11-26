@@ -102,22 +102,25 @@ public class JdbcTransitReportRepository implements TransitReportRepository {
                 .list();
     }
 
+    /** max()는 행이 없으면 null 한 줄을 돌려주는데 JdbcClient는 null 결과를 받지 않아서, 행이 없을 수 있는 쿼리로 쓴다. */
     @Override
     public Optional<LocalDate> findStationBaseDate() {
-        return Optional.ofNullable(jdbc.sql("SELECT max(base_date) FROM station")
+        return jdbc.sql("SELECT base_date FROM station WHERE base_date IS NOT NULL ORDER BY base_date DESC LIMIT 1")
                 .query((rs, rowNum) -> rs.getObject(1, LocalDate.class))
-                .single());
+                .optional();
     }
 
     @Override
     public Optional<LocalDate> findBusBaseDate(Instant since) {
-        return Optional.ofNullable(jdbc.sql("""
-                        SELECT (max(fetched_at) AT TIME ZONE 'Asia/Seoul')::date
+        return jdbc.sql("""
+                        SELECT (fetched_at AT TIME ZONE 'Asia/Seoul')::date
                         FROM bus_stop
                         WHERE fetched_at >= :since
+                        ORDER BY fetched_at DESC
+                        LIMIT 1
                         """)
                 .param("since", OffsetDateTime.ofInstant(since, ZoneOffset.UTC))
                 .query((rs, rowNum) -> rs.getObject(1, LocalDate.class))
-                .single());
+                .optional();
     }
 }
