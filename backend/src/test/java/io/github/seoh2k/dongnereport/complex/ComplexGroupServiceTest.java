@@ -94,6 +94,55 @@ class ComplexGroupServiceTest {
         assertThat(again.removedEmptyGroups()).isZero();
     }
 
+    @Test
+    void representativeIsBuildingWithMostActiveTradesAndFollowsNewTrades() {
+        insert("T-1", "대원칸타빌(102동)", "당정동");
+        insert("T-2", "대원칸타빌(103동)", "당정동");
+        groupService.regroupAll();
+        long b102 = complexIdOf("T-1");
+        long b103 = complexIdOf("T-2");
+        // 새 묶음은 처음 들어온 건물이 임시 대표다.
+        assertThat(representativeOf("T-1")).isEqualTo(b102);
+
+        trade(b103, false, "a");
+        trade(b102, true, "b");
+        trade(b102, true, "c");
+        groupService.refreshRepresentatives();
+        // 해제된 거래는 세지 않으므로 103동이 대표다.
+        assertThat(representativeOf("T-1")).isEqualTo(b103);
+
+        trade(b102, false, "d");
+        trade(b102, false, "e");
+        assertThat(groupService.refreshRepresentatives()).isEqualTo(1);
+        assertThat(representativeOf("T-1")).isEqualTo(b102);
+        assertThat(groupService.refreshRepresentatives()).isZero();
+    }
+
+    private long complexIdOf(String aptSeq) {
+        return jdbc.sql("SELECT id FROM complex WHERE apt_seq = :aptSeq")
+                .param("aptSeq", aptSeq).query(Long.class).single();
+    }
+
+    private long representativeOf(String aptSeq) {
+        return jdbc.sql("""
+                        SELECT g.representative_complex_id FROM complex c JOIN complex_group g ON g.id = c.group_id
+                        WHERE c.apt_seq = :aptSeq
+                        """)
+                .param("aptSeq", aptSeq).query(Long.class).single();
+    }
+
+    private void trade(long complexId, boolean cancelled, String key) {
+        jdbc.sql("""
+                        INSERT INTO apt_trade (complex_id, deal_date, amount_manwon, exclusive_area, area_group,
+                                               floor, cancelled, natural_key)
+                        VALUES (:complexId, DATE '2026-09-01', 50000, 84.9, 84, 3, :cancelled, :key)
+                        """)
+                .param("complexId", complexId)
+                .param("cancelled", cancelled)
+                .param("key", "k-" + key)
+                .update();
+    }
+
     private void insert(String aptSeq, String name, String dong) {
         jdbc.sql("""
                         INSERT INTO complex (apt_seq, name, sgg_code, umd_name)

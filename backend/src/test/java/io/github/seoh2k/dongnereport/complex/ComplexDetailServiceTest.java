@@ -28,9 +28,9 @@ class ComplexDetailServiceTest {
 
     @Test
     void leavesOutUnknownRegion() {
-        ComplexDetail detail = serviceReturning(row("11110", "청운동", "1", "자하문로 1")).get(12);
+        ComplexDetail detail = serviceReturning(row("50130", "서귀동", "1", "중앙로 1")).get(12);
 
-        assertThat(detail.roadAddress()).isEqualTo("자하문로 1");
+        assertThat(detail.roadAddress()).isEqualTo("중앙로 1");
     }
 
     @Test

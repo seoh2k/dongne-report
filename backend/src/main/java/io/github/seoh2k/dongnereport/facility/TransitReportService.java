@@ -59,6 +59,8 @@ public class TransitReportService {
         List<TransitReport.Station> stations = groupByStation(
                 repository.findStations(origin.get(), STATION_RADIUS_M, STATION_ROW_LIMIT));
         List<TransitReport.Stop> stops = repository.findBusStops(origin.get(), BUS_RADIUS_M, since);
+        // 서울 정류장은 파일 기준일이라 TAGO 수집일과 다르다. 주변 정류장의 기준일을 먼저 쓰고, 없으면 전체 수집일을 쓴다.
+        busBaseDate = repository.findBusBaseDateNear(origin.get(), BUS_RADIUS_M, since).orElse(busBaseDate);
         TransitReport.Bus bus = new TransitReport.Bus(stops.size(),
                 stops.isEmpty() ? null : stops.get(0).distanceM(), stops);
         return new TransitReport(true, stations, bus, stationBaseDate, busBaseDate);

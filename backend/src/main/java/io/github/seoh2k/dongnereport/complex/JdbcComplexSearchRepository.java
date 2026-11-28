@@ -26,15 +26,7 @@ public class JdbcComplexSearchRepository implements ComplexSearchRepository {
         return jdbc.sql("""
                         SELECT g.id, g.name, g.umd_name AS dong_name, rep.road_address, rep.build_year
                         FROM complex_group g
-                        CROSS JOIN LATERAL (
-                            SELECT c.road_address, c.build_year
-                            FROM complex c
-                            LEFT JOIN apt_trade t ON t.complex_id = c.id AND NOT t.cancelled
-                            WHERE c.group_id = g.id
-                            GROUP BY c.id
-                            ORDER BY count(t.id) DESC, c.id
-                            LIMIT 1
-                        ) rep
+                        JOIN complex rep ON rep.id = g.representative_complex_id
                         WHERE regexp_replace(g.name, '\\s', '', 'g') ILIKE :pattern ESCAPE '\\'
                            OR regexp_replace(g.umd_name, '\\s', '', 'g') ILIKE :pattern ESCAPE '\\'
                            OR EXISTS (

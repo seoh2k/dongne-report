@@ -27,15 +27,7 @@ public class JdbcComplexDetailRepository implements ComplexDetailRepository {
                         SELECT g.id, g.name, g.sgg_code, rep.umd_name, rep.jibun, rep.road_address, rep.build_year,
                                ST_Y(l.location::geometry) AS lat, ST_X(l.location::geometry) AS lng
                         FROM complex_group g
-                        CROSS JOIN LATERAL (
-                            SELECT c.id, c.umd_name, c.jibun, c.road_address, c.build_year
-                            FROM complex c
-                            LEFT JOIN apt_trade t ON t.complex_id = c.id AND NOT t.cancelled
-                            WHERE c.group_id = g.id
-                            GROUP BY c.id
-                            ORDER BY count(t.id) DESC, c.id
-                            LIMIT 1
-                        ) rep
+                        JOIN complex rep ON rep.id = g.representative_complex_id
                         LEFT JOIN complex_location l ON l.complex_id = rep.id
                         WHERE g.id = :id
                         """)

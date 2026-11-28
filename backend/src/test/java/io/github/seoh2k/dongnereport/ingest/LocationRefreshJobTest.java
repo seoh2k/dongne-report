@@ -147,7 +147,7 @@ class LocationRefreshJobTest {
 
     @Test
     void skipsUnknownRegion() {
-        insertComplex("11110-1", "청운동", "1", "자하문로 1", "11110");
+        insertComplex("50130-1", "서귀동", "1", "중앙로 1", "50130");
 
         LocationRefreshJob.Result result = job.run();
 

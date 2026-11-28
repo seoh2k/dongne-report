@@ -89,6 +89,8 @@ class TransitReportServiceTest {
     }
 
     private static class FakeRepository implements TransitReportRepository {
+        LocalDate busBaseDateNear;
+
         boolean exists = true;
         Optional<GeoPoint> location = Optional.of(new GeoPoint(37.3557, 126.9466));
         List<StationRow> stationRows = List.of();
@@ -128,6 +130,11 @@ class TransitReportServiceTest {
         @Override
         public Optional<LocalDate> findBusBaseDate(Instant since) {
             return Optional.of(LocalDate.of(2026, 11, 2));
+        }
+
+        @Override
+        public Optional<LocalDate> findBusBaseDateNear(GeoPoint origin, int radiusM, Instant since) {
+            return Optional.ofNullable(busBaseDateNear);
         }
     }
 }

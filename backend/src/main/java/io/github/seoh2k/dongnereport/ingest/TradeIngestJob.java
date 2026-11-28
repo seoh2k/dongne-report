@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import io.github.seoh2k.dongnereport.complex.ComplexGroupService;
 import io.github.seoh2k.dongnereport.external.ExternalApiException;
 import io.github.seoh2k.dongnereport.external.molit.RawTrade;
 import io.github.seoh2k.dongnereport.external.molit.TradeSource;
@@ -32,14 +33,17 @@ public class TradeIngestJob {
     private final TradeSaveService saveService;
     private final IngestRunRecorder recorder;
     private final TradeIngestProperties properties;
+    private final ComplexGroupService groupService;
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     public TradeIngestJob(TradeSource tradeSource, TradeSaveService saveService,
-                          IngestRunRecorder recorder, TradeIngestProperties properties) {
+                          IngestRunRecorder recorder, TradeIngestProperties properties,
+                          ComplexGroupService groupService) {
         this.tradeSource = tradeSource;
         this.saveService = saveService;
         this.recorder = recorder;
         this.properties = properties;
+        this.groupService = groupService;
     }
 
     /** 신고 지연과 해제 반영을 위해 최근 몇 달을 다시 받는다. 매일 실행한다. */
@@ -100,6 +104,10 @@ public class TradeIngestJob {
                 }
                 pause(properties.throttle());
             }
+        }
+        // 거래가 늘거나 해제되면 묶음의 대표 건물이 바뀔 수 있다.
+        if (inserted + updated > 0) {
+            groupService.refreshRepresentatives();
         }
         IngestSummary summary = new IngestSummary(targets, succeeded, failed, inserted, updated, skipped);
         log.info("실거래 수집 완료: {}", summary);

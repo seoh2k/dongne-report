@@ -31,16 +31,9 @@ public class JdbcSchoolReportRepository implements SchoolReportRepository {
     public Optional<GeoPoint> findGroupLocation(long groupId) {
         return jdbc.sql("""
                         SELECT ST_Y(l.location::geometry) AS lat, ST_X(l.location::geometry) AS lng
-                        FROM (
-                            SELECT c.id
-                            FROM complex c
-                            LEFT JOIN apt_trade t ON t.complex_id = c.id AND NOT t.cancelled
-                            WHERE c.group_id = :groupId
-                            GROUP BY c.id
-                            ORDER BY count(t.id) DESC, c.id
-                            LIMIT 1
-                        ) rep
-                        JOIN complex_location l ON l.complex_id = rep.id
+                        FROM complex_group g
+                        JOIN complex_location l ON l.complex_id = g.representative_complex_id
+                        WHERE g.id = :groupId
                         """)
                 .param("groupId", groupId)
                 .query((rs, rowNum) -> new GeoPoint(rs.getDouble("lat"), rs.getDouble("lng")))

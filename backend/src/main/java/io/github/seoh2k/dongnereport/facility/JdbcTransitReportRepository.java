@@ -34,16 +34,9 @@ public class JdbcTransitReportRepository implements TransitReportRepository {
     public Optional<GeoPoint> findGroupLocation(long groupId) {
         return jdbc.sql("""
                         SELECT ST_Y(l.location::geometry) AS lat, ST_X(l.location::geometry) AS lng
-                        FROM (
-                            SELECT c.id
-                            FROM complex c
-                            LEFT JOIN apt_trade t ON t.complex_id = c.id AND NOT t.cancelled
-                            WHERE c.group_id = :groupId
-                            GROUP BY c.id
-                            ORDER BY count(t.id) DESC, c.id
-                            LIMIT 1
-                        ) rep
-                        JOIN complex_location l ON l.complex_id = rep.id
+                        FROM complex_group g
+                        JOIN complex_location l ON l.complex_id = g.representative_complex_id
+                        WHERE g.id = :groupId
                         """)
                 .param("groupId", groupId)
                 .query((rs, rowNum) -> new GeoPoint(rs.getDouble("lat"), rs.getDouble("lng")))
@@ -87,7 +80,8 @@ public class JdbcTransitReportRepository implements TransitReportRepository {
                                ST_Y(b.location::geometry) AS lat, ST_X(b.location::geometry) AS lng
                         FROM bus_stop b, origin o
                         WHERE ST_DWithin(b.location, o.location, :radius)
-                          AND b.fetched_at >= :since
+                          -- 서울 파일 정류장은 다시 받지 않으므로 60일 규칙을 적용하지 않는다(결정 009).
+                          AND (b.source = 'SEOUL_FILE' OR b.fetched_at >= :since)
                         ORDER BY ST_Distance(b.location, o.location), b.node_id
                         """)
                 .param("lat", origin.lat())
@@ -106,6 +100,32 @@ public class JdbcTransitReportRepository implements TransitReportRepository {
     @Override
     public Optional<LocalDate> findStationBaseDate() {
         return jdbc.sql("SELECT base_date FROM station WHERE base_date IS NOT NULL ORDER BY base_date DESC LIMIT 1")
+                .query((rs, rowNum) -> rs.getObject(1, LocalDate.class))
+                .optional();
+    }
+
+    /**
+     * 단지 주변 정류장의 기준일. 서울 파일 정류장은 파일 기준일(없으면 넣은 날), TAGO 정류장은 받은 날이다.
+     * 주변에 정류장이 없으면 빈 값이다.
+     */
+    @Override
+    public Optional<LocalDate> findBusBaseDateNear(GeoPoint origin, int radiusM, Instant since) {
+        return jdbc.sql("""
+                        WITH origin AS (
+                            SELECT ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography AS location
+                        )
+                        SELECT CASE WHEN b.source = 'SEOUL_FILE' AND b.base_date IS NOT NULL THEN b.base_date
+                                    ELSE (b.fetched_at AT TIME ZONE 'Asia/Seoul')::date END AS base_date
+                        FROM bus_stop b, origin o
+                        WHERE ST_DWithin(b.location, o.location, :radius)
+                          AND (b.source = 'SEOUL_FILE' OR b.fetched_at >= :since)
+                        ORDER BY base_date DESC
+                        LIMIT 1
+                        """)
+                .param("lat", origin.lat())
+                .param("lng", origin.lng())
+                .param("radius", radiusM)
+                .param("since", OffsetDateTime.ofInstant(since, ZoneOffset.UTC))
                 .query((rs, rowNum) -> rs.getObject(1, LocalDate.class))
                 .optional();
     }

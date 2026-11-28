@@ -32,7 +32,39 @@ public class ComplexGroupService {
                 .param("groupId", groupId)
                 .param("id", complexId)
                 .update();
+        // 새 묶음은 대표 건물이 없으므로 첫 건물을 우선 대표로 둔다. 정확한 대표는 수집이 끝나면 다시 계산한다.
+        jdbc.sql("UPDATE complex_group SET representative_complex_id = :id WHERE id = :groupId AND representative_complex_id IS NULL")
+                .param("id", complexId)
+                .param("groupId", groupId)
+                .update();
         return groupId;
+    }
+
+    /**
+     * 묶음마다 대표 건물(해제되지 않은 거래가 가장 많은 건물, 결정 006)을 다시 계산해 저장한다.
+     * 거래를 모두 세므로 요청마다 하지 않고, 수집이 끝날 때와 서버를 시작할 때 한 번 한다(결정 009).
+     *
+     * @return 대표 건물이 바뀐 묶음 수
+     */
+    @Transactional
+    public int refreshRepresentatives() {
+        int changed = jdbc.sql("""
+                        UPDATE complex_group g
+                        SET representative_complex_id = r.id
+                        FROM (
+                            SELECT DISTINCT ON (c.group_id) c.group_id, c.id
+                            FROM complex c
+                            LEFT JOIN apt_trade t ON t.complex_id = c.id AND NOT t.cancelled
+                            WHERE c.group_id IS NOT NULL
+                            GROUP BY c.group_id, c.id
+                            ORDER BY c.group_id, count(t.id) DESC, c.id
+                        ) r
+                        WHERE g.id = r.group_id
+                          AND g.representative_complex_id IS DISTINCT FROM r.id
+                        """)
+                .update();
+        log.info("대표 건물 다시 계산: 바뀐 묶음 {}곳", changed);
+        return changed;
     }
 
     /**
@@ -47,6 +79,8 @@ public class ComplexGroupService {
         for (ComplexRow complex : complexes) {
             assign(complex.id(), complex.aptSeq(), complex.name(), complex.sggCode(), complex.umdName());
         }
+        // 건물이 다른 묶음으로 옮겨 갔을 수 있으므로, 빈 묶음을 지우기 전에 대표 건물부터 맞춘다.
+        refreshRepresentatives();
         int removed = jdbc.sql("""
                         DELETE FROM complex_group g
                         WHERE NOT EXISTS (SELECT 1 FROM complex c WHERE c.group_id = g.id)

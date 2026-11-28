@@ -3,10 +3,14 @@ package io.github.seoh2k.dongnereport.facility;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import io.github.seoh2k.dongnereport.common.GeoPoint;
 
@@ -25,21 +29,14 @@ public class BusStopStore {
     /**
      * 정류장을 받아 올 기준 좌표. 단지 묶음마다 대표 건물의 좌표(결정 006)이고, 같은 좌표는 한 번만 부른다.
      * 좌표가 없는 묶음은 빠진다. 리포트에서도 거리를 잴 수 없는 묶음이다.
+     * TAGO는 서울을 제공하지 않아 서울(시군구 코드 11로 시작) 묶음은 부르지 않는다(결정 009).
      */
     public List<GeoPoint> findGroupOrigins() {
         return jdbc.query("""
                         SELECT DISTINCT ST_Y(l.location::geometry) AS lat, ST_X(l.location::geometry) AS lng
                         FROM complex_group g
-                        CROSS JOIN LATERAL (
-                            SELECT c.id
-                            FROM complex c
-                            LEFT JOIN apt_trade t ON t.complex_id = c.id AND NOT t.cancelled
-                            WHERE c.group_id = g.id
-                            GROUP BY c.id
-                            ORDER BY count(t.id) DESC, c.id
-                            LIMIT 1
-                        ) rep
-                        JOIN complex_location l ON l.complex_id = rep.id
+                        JOIN complex_location l ON l.complex_id = g.representative_complex_id
+                        WHERE g.sgg_code NOT LIKE '11%'
                         ORDER BY lat, lng
                         """,
                 (rs, rowNum) -> new GeoPoint(rs.getDouble("lat"), rs.getDouble("lng")));
@@ -75,6 +72,34 @@ public class BusStopStore {
                     ps.setDouble(5, stop.location().lat());
                     ps.setTimestamp(6, at);
                 });
+    }
+
+    /**
+     * 서울 파일 정류장을 모두 지우고 파일 내용으로 바꾼다(결정 009). TAGO 정류장은 건드리지 않는다.
+     * 정류장 ID 앞에 "SEOUL-"을 붙여 TAGO 정류장 ID와 겹치지 않게 한다.
+     *
+     * @return 저장한 정류장 수
+     */
+    @Transactional
+    public int replaceSeoulFile(List<SeoulBusStopCsvReader.SeoulBusStop> stops, LocalDate baseDate) {
+        jdbc.update("DELETE FROM bus_stop WHERE source = 'SEOUL_FILE'");
+        Timestamp now = Timestamp.from(Instant.now());
+        // 같은 파일 안에 같은 ID가 두 번 나오면 마지막 줄을 쓴다.
+        Map<String, SeoulBusStopCsvReader.SeoulBusStop> unique = new LinkedHashMap<>();
+        stops.forEach(stop -> unique.put(stop.id(), stop));
+        jdbc.batchUpdate("""
+                        INSERT INTO bus_stop (node_id, name, city_code, location, fetched_at, source, base_date)
+                        VALUES (?, ?, NULL, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, 'SEOUL_FILE', ?)
+                        """,
+                List.copyOf(unique.values()), BATCH_SIZE, (ps, stop) -> {
+                    ps.setString(1, "SEOUL-" + stop.id());
+                    ps.setString(2, stop.name());
+                    ps.setDouble(3, stop.location().lng());
+                    ps.setDouble(4, stop.location().lat());
+                    ps.setTimestamp(5, now);
+                    ps.setObject(6, baseDate);
+                });
+        return unique.size();
     }
 
     /** 검증을 마친 정류장 한 곳 */

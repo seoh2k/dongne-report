@@ -25,6 +25,9 @@ public interface TransitReportRepository {
     /** since 이후에 받은 정류장 중 가장 최근에 받은 날(한국 시간) */
     Optional<LocalDate> findBusBaseDate(Instant since);
 
+    /** 단지 주변 정류장의 기준일. 서울 파일 정류장은 파일 기준일이다(결정 009) */
+    Optional<LocalDate> findBusBaseDateNear(GeoPoint origin, int radiusM, Instant since);
+
     record StationRow(String name, String lineName, int distanceM, double lat, double lng) {
     }
 }

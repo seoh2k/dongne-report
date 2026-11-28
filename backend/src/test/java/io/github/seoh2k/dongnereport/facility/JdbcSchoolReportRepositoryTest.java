@@ -81,6 +81,8 @@ class JdbcSchoolReportRepositoryTest {
                         INSERT INTO apt_trade (complex_id, deal_date, amount_manwon, exclusive_area, area_group, natural_key)
                         VALUES (:id, DATE '2026-10-01', 50000, 84.97, 84, 'k1')
                         """).param("id", b103).update();
+        // 실제로는 수집이 끝날 때 대표 건물을 다시 계산한다(결정 009).
+        groupService.refreshRepresentatives();
         long groupId = jdbc.sql("SELECT group_id FROM complex WHERE id = :id").param("id", b102)
                 .query(Long.class).single();
 

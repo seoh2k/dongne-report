@@ -38,6 +38,8 @@ class JdbcComplexDetailRepositoryTest {
         // 해제된 거래는 대표 건물을 고를 때 세지 않는다.
         insertTrade(b102, true, "d");
         insertTrade(b102, true, "e");
+        // 실제로는 수집이 끝날 때 대표 건물을 다시 계산한다(결정 009).
+        groupService.refreshRepresentatives();
 
         ComplexDetailRepository.Row row = repository.find(groupIdOf(b102)).orElseThrow();
 
@@ -56,6 +58,8 @@ class JdbcComplexDetailRepositoryTest {
         insertTrade(b103, false, "a");
         insertLocation(b102, 37.1, 126.1);
         insertLocation(b103, 37.3557, 126.9466);
+        // 실제로는 수집이 끝날 때 대표 건물을 다시 계산한다(결정 009).
+        groupService.refreshRepresentatives();
 
         ComplexDetailRepository.Row row = repository.find(groupIdOf(b102)).orElseThrow();
 
