@@ -327,22 +327,8 @@ describe('ReportPage', () => {
     expect(await screen.findByText('9억 2천 ~ 11억 1천')).toBeInTheDocument()
   })
 
-  it('단지 좌표가 있으면 지도 보기 링크를 보여준다', async () => {
-    mockApi({
-      '/api/complexes/24': () => json(200, { ...detail, location: { lat: 37.3693, lng: 126.9369 } }),
-      '/api/complexes/24/trades': () => json(200, report()),
-    })
-
-    renderAt('/report/24')
-
-    expect(await screen.findByRole('link', { name: '지도 보기' })).toHaveAttribute('href', '/report/24/map')
-  })
-
-  it('단지 좌표가 없으면 지도 보기 링크가 없다', async () => {
-    mockApi({
-      '/api/complexes/24': () => json(200, detail),
-      '/api/complexes/24/trades': () => json(200, report()),
-    })
+  it('지도는 바깥 틀이 그리므로 리포트에는 지도 보기 링크가 없다', async () => {
+    mockApi({ '/api/complexes/24': () => json(200, detail) })
 
     renderAt('/report/24')
 

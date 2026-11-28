@@ -45,14 +45,6 @@ body {
   white-space: nowrap;
 }
 
-.search-header h1 {
-  margin: 0 0 4px;
-  font-size: 1.5rem;
-}
-
-.search-header p {
-  margin: 0 0 20px;
-}
 
 .search-input {
   width: 100%;
@@ -351,39 +343,93 @@ body {
   font-size: 0.85rem;
 }
 
-/* 지도 */
-.map-link {
-  display: inline-block;
-  margin-top: 10px;
-  padding: 6px 14px;
-  font-size: 0.9rem;
-  color: var(--accent);
-  text-decoration: none;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
+/* 바깥 틀(결정 008): PC는 왼쪽 패널 + 오른쪽 지도, 휴대폰은 지도 위 검색창 + 아래서 올라오는 카드 */
+.shell {
+  --panel-width: 400px;
+  --sheet-peek: 220px;
+  display: grid;
+  grid-template-columns: var(--panel-width) 1fr;
+  height: 100vh;
+  height: 100dvh;
 }
 
-.map-title {
-  margin: 0 0 12px;
-  font-size: 1.3rem;
+.panel {
+  overflow-y: auto;
+  background: var(--background);
+  border-right: 1px solid var(--border);
+}
+
+.panel-search {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 16px;
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-body {
+  padding: 16px;
+}
+
+.home-panel h1 {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+}
+
+.home-panel p {
+  margin: 8px 0 0;
+}
+
+.search-box {
+  position: relative;
+}
+
+.search-more {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+}
+
+.sheet-handle {
+  display: none;
+}
+
+.map-area {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
 }
 
 .map-canvas {
-  width: 100%;
-  height: 360px;
+  position: absolute;
+  inset: 0;
   background: var(--surface-hover);
-  border-radius: 8px;
-  overflow: hidden;
 }
 
 .map-error {
-  padding: 24px 0;
+  padding: 24px;
+}
+
+/* 지도 위에 뜨는 시설 버튼과 정보 칸 */
+.map-controls {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100% - 24px));
+  pointer-events: none;
+}
+
+.map-controls > * {
+  pointer-events: auto;
 }
 
 .map-layers {
   display: flex;
   gap: 8px;
-  margin-top: 12px;
 }
 
 .map-layer {
@@ -394,6 +440,7 @@ body {
   background: var(--background);
   border: 1px solid var(--border);
   border-radius: 8px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
   cursor: pointer;
 }
 
@@ -403,21 +450,189 @@ body {
   border-color: var(--accent);
 }
 
+.map-info:empty {
+  display: none;
+}
+
 .map-info {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-height: 56px;
-  margin-top: 12px;
   padding: 10px 12px;
+  font-size: 0.9rem;
+  background: var(--background);
   border: 1px solid var(--border);
   border-radius: 8px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
 }
 
-.map-legend,
 .map-notice {
-  margin: 10px 0 0;
+  margin: 0;
+  padding: 6px 10px;
   font-size: 0.8rem;
+  background: var(--background);
+  border-radius: 6px;
+}
+
+.map-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  background: rgb(255 255 255 / 0.9);
+  border-radius: 6px;
+}
+
+/* 첫 화면의 단지 핀: 물방울 모양 안에 아파트 아이콘. 버튼을 -45도 돌려 뾰족한 모서리가 아래를 향하게 한다 */
+.map-pin {
+  --pin-window: #4a5bd4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: linear-gradient(135deg, #7b8cff, #4a5bd4);
+  border: 2px solid #ffffff;
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 2px 5px rgb(30 40 120 / 0.35);
+  transform: rotate(-45deg);
+  transform-origin: center;
+  transition:
+    transform 0.12s ease,
+    opacity 0.12s ease;
+  cursor: pointer;
+}
+
+.map-pin svg {
+  width: 12px;
+  height: 12px;
+  fill: #ffffff;
+  transform: rotate(45deg);
+}
+
+.map-pin:hover,
+.map-pin:focus-visible {
+  z-index: 1;
+  transform: rotate(-45deg) scale(1.2);
+}
+
+.map-pin-hidden {
+  display: none;
+}
+
+/* 단지를 고르면 다른 단지 점은 흐리게 해서 주변 학교와 역이 눈에 띄게 한다 */
+.shell.has-selection .map-pin {
+  opacity: 0.35;
+}
+
+.shell.has-selection .map-pin:hover,
+.shell.has-selection .map-pin:focus-visible {
+  opacity: 1;
+}
+
+@media (max-width: 767px) {
+  .shell {
+    display: block;
+  }
+
+  .map-area {
+    position: fixed;
+    inset: 0;
+  }
+
+  .panel {
+    overflow: visible;
+    background: transparent;
+    border-right: none;
+  }
+
+  /* 검색창은 지도 위에 뜬다 */
+  .panel-search {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    padding: 12px;
+    background: transparent;
+    border-bottom: none;
+  }
+
+  .panel-search .search-input {
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
+  }
+
+  .search-dropdown {
+    max-height: 60vh;
+    margin-top: 6px;
+    padding: 4px 12px 8px;
+    overflow-y: auto;
+    background: var(--background);
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
+  }
+
+  /* 단지를 고르기 전에는 지도만 보여준다 */
+  .shell:not(.has-selection) .panel-body {
+    display: none;
+  }
+
+  /* 아래서 올라오는 카드. 접혀 있을 때는 위쪽 --sheet-peek 만큼만 보인다 */
+  .panel-body {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    height: 88dvh;
+    padding: 0 16px 24px;
+    overflow: hidden;
+    background: var(--background);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -2px 10px rgb(0 0 0 / 0.2);
+    transform: translateY(calc(88dvh - var(--sheet-peek)));
+    transition: transform 0.25s ease;
+  }
+
+  .panel-body.sheet-full {
+    overflow-y: auto;
+    transform: translateY(0);
+  }
+
+  .sheet-handle {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    width: calc(100% + 32px);
+    margin: 0 -16px 4px;
+    padding: 10px 0;
+    background: var(--background);
+    border: none;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .sheet-grip {
+    width: 40px;
+    height: 5px;
+    background: var(--border);
+    border-radius: 999px;
+  }
+
+  /* 시설 버튼은 검색창 아래에 둔다 */
+  .map-controls {
+    top: 68px;
+  }
+
+  .map-legend {
+    display: none;
+  }
 }
 
 /* 지도 위 표시. 카카오맵 CustomOverlay 안에 들어가는 버튼이다 */
@@ -437,11 +652,17 @@ body {
 }
 
 .map-marker-complex {
-  width: 32px;
-  height: 32px;
-  font-size: 16px;
-  background: #d93025;
-  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+  background: linear-gradient(135deg, #ff6b5e, #d93025);
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 3px 8px rgb(150 20 10 / 0.4);
+  transform: rotate(-45deg);
+}
+
+.map-marker-complex .map-marker-symbol {
+  transform: rotate(45deg);
 }
 
 .map-marker-school {

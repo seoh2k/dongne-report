@@ -16,8 +16,8 @@ type DetailOutcome =
   | { id: number; failed: true }
 
 /**
- * 리포트 화면. 항목마다 따로 불러와서, 한 항목이 실패해도 다른 항목은 보여준다.
- * 단지 기본 정보, 실거래가, 가까운 학교, 교통을 보여주고, 지도는 "지도 보기"로 따로 연다.
+ * 리포트. 항목마다 따로 불러와서, 한 항목이 실패해도 다른 항목은 보여준다.
+ * PC는 왼쪽 패널, 휴대폰은 지도 아래서 올라오는 카드 안에 들어간다(결정 008). 지도는 바깥 틀(MapShell)이 그린다.
  */
 export function ReportPage() {
   const params = useParams()
@@ -52,13 +52,13 @@ function Report({ id }: { id: number }) {
 
   if (outcome && 'notFound' in outcome) {
     return (
-      <main className="page">
+      <div className="report-panel">
         <Link to="/" className="back-link">
-          ← 검색으로
+          ← 처음으로
         </Link>
         <h1>단지를 찾을 수 없어요</h1>
         <p className="muted">주소가 바뀌었거나 없는 단지예요. 검색에서 다시 찾아 주세요.</p>
-      </main>
+      </div>
     )
   }
 
@@ -66,10 +66,10 @@ function Report({ id }: { id: number }) {
   const detail = outcome && 'detail' in outcome ? outcome.detail : null
 
   return (
-    <main className="page">
+    <div className="report-panel">
       <div className="report-topbar">
         <Link to="/" className="back-link">
-          ← 검색으로
+          ← 처음으로
         </Link>
         {/* 공유 주소는 지금 보고 있는 화면이 아니라 언제나 리포트 주소다 */}
         <ShareButton url={`${window.location.origin}/report/${id}`} title={detail?.name} />
@@ -81,7 +81,7 @@ function Report({ id }: { id: number }) {
       <TradeSection complexId={id} />
       <SchoolSection complexId={id} />
       <TransitSection complexId={id} />
-    </main>
+    </div>
   )
 }
 
@@ -96,12 +96,6 @@ function ComplexHeader({ detail }: { detail: ComplexDetail }) {
       <h1>{detail.name}</h1>
       <p className="muted">{detail.roadAddress}</p>
       {facts.length > 0 && <p className="muted">{facts.join(' · ')}</p>}
-      {/* 지도는 단지 좌표가 있어야 그릴 수 있다. 지도는 리포트를 열 때가 아니라 이 링크를 눌렀을 때 불러온다 */}
-      {detail.location && (
-        <Link to={`/report/${detail.id}/map`} className="map-link">
-          지도 보기
-        </Link>
-      )}
     </header>
   )
 }

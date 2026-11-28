@@ -15,11 +15,33 @@ export interface MapMarker {
   lng: number
 }
 
+/** 첫 화면에 찍는 단지 점 */
+export interface ComplexPin {
+  id: number
+  name: string
+  lat: number
+  lng: number
+}
+
+/** 범위를 맞출 때 가장자리에서 비울 픽셀. 휴대폰에서는 검색창과 아래 카드에 가리지 않게 넓힌다 */
+export interface MapPadding {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
 export interface MapView {
-  /** 마커를 모두 지우고 새로 그린다. 마커를 누르면 onSelect가 불린다 */
+  /** 모든 단지 점을 그린다. 점을 누르면 onSelect가 단지 id로 불린다 */
+  setComplexes(pins: ComplexPin[], onSelect: (id: number) => void): void
+  /** 고른 단지의 점은 감춘다. 그 자리에는 ★ 마커가 그려진다. null이면 모두 보인다 */
+  setSelectedComplex(id: number | null): void
+  /** 고른 단지 주변 마커(★, 학교, 역, 버스)를 모두 지우고 새로 그린다 */
   setMarkers(markers: MapMarker[], onSelect: (id: string) => void): void
   /** 점들이 모두 보이도록 범위를 맞춘다 */
-  fitTo(points: { lat: number; lng: number }[]): void
+  fitTo(points: { lat: number; lng: number }[], padding?: MapPadding): void
+  /** 지도 영역의 크기가 바뀌었을 때 다시 맞춘다 */
+  relayout(): void
   destroy(): void
 }
 

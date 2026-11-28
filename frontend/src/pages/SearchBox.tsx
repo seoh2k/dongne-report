@@ -13,7 +13,11 @@ type SearchOutcome =
 
 const DEBOUNCE_MS = 250
 
-export function SearchPage() {
+/**
+ * 단지 검색창과 결과 목록. PC에서는 왼쪽 패널 맨 위, 휴대폰에서는 지도 위에 뜬다(결정 008).
+ * 결과를 누르면 그 단지 리포트로 가고 검색어를 비워 목록을 닫는다.
+ */
+export function SearchBox() {
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebouncedValue(query, DEBOUNCE_MS)
   const [outcome, setOutcome] = useState<SearchOutcome | null>(null)
@@ -41,20 +45,16 @@ export function SearchPage() {
   }, [trimmed, isLongEnough])
 
   // 로딩 여부는 따로 저장하지 않고 계산한다: 지금 검색어의 응답이 아직 없으면 로딩 중이다.
-  const current = isLongEnough && outcome?.query === trimmed ? outcome : null
-  const isLoading = isLongEnough && current === null
+  // 입력창이 비어 있으면(결과를 고른 뒤 포함) 이전 결과를 보여주지 않는다.
+  const typedLength = keywordLength(query)
+  const active = typedLength > 0
+  const current = active && isLongEnough && outcome?.query === trimmed ? outcome : null
+  const isLoading = active && isLongEnough && current === null
   const results = current && 'results' in current ? current.results : null
   const errorMessage = current && 'error' in current ? current.error : null
 
-  const typedLength = keywordLength(query)
-
   return (
-    <main className="page">
-      <header className="search-header">
-        <h1>동네 리포트</h1>
-        <p className="muted">아파트 실거래가, 학교, 교통을 한 장으로 확인하세요</p>
-      </header>
-
+    <div className="search-box">
       <label className="visually-hidden" htmlFor="complex-search">
         단지명이나 주소
       </label>
@@ -68,37 +68,37 @@ export function SearchPage() {
         onChange={(event) => setQuery(event.target.value)}
       />
 
-      <div className="search-status" aria-live="polite">
-        {typedLength > 0 && typedLength < MIN_KEYWORD_LENGTH && (
-          <p className="muted">두 글자 이상 입력해 주세요.</p>
-        )}
-        {isLoading && <p className="muted">찾는 중…</p>}
-        {errorMessage && <p className="error">{errorMessage}</p>}
-        {results && results.length === 0 && (
-          <p className="muted">검색 결과가 없어요. 현재 군포시 아파트만 지원해요.</p>
-        )}
-      </div>
+      {active && (
+        <div className="search-dropdown">
+          <div className="search-status" aria-live="polite">
+            {typedLength < MIN_KEYWORD_LENGTH && <p className="muted">두 글자 이상 입력해 주세요.</p>}
+            {isLoading && <p className="muted">찾는 중…</p>}
+            {errorMessage && <p className="error">{errorMessage}</p>}
+            {results && results.length === 0 && (
+              <p className="muted">검색 결과가 없어요. 현재 군포시 아파트만 지원해요.</p>
+            )}
+          </div>
 
-      {results && results.length > 0 && (
-        <>
-          <ul className="search-results">
-            {results.map((complex) => (
-              <li key={complex.id}>
-                <Link to={`/report/${complex.id}`} className="search-result">
-                  <span className="search-result-name">{complex.name}</span>
-                  <span className="search-result-meta">{describe(complex)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {results.length >= SEARCH_LIMIT && (
-            <p className="muted">찾는 단지가 없으면 더 자세히 입력해 보세요.</p>
+          {results && results.length > 0 && (
+            <>
+              <ul className="search-results">
+                {results.map((complex) => (
+                  <li key={complex.id}>
+                    <Link to={`/report/${complex.id}`} className="search-result" onClick={() => setQuery('')}>
+                      <span className="search-result-name">{complex.name}</span>
+                      <span className="search-result-meta">{describe(complex)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {results.length >= SEARCH_LIMIT && (
+                <p className="muted search-more">찾는 단지가 없으면 더 자세히 입력해 보세요.</p>
+              )}
+            </>
           )}
-        </>
+        </div>
       )}
-
-      <p className="muted footnote">현재 군포시 아파트만 지원해요</p>
-    </main>
+    </div>
   )
 }
 

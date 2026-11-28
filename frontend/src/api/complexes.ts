@@ -44,6 +44,18 @@ export interface TradeReport {
 
 export const SEARCH_LIMIT = 10
 
+/** 첫 화면 지도에 찍을 단지 하나. id는 단지 묶음 id다 */
+export interface ComplexPoint {
+  id: number
+  name: string
+  lat: number
+  lng: number
+}
+
+export function getComplexPoints(signal?: AbortSignal) {
+  return getJson<ComplexPoint[]>('/api/complexes/locations', signal)
+}
+
 export function searchComplexes(query: string, signal?: AbortSignal) {
   const params = new URLSearchParams({ query, limit: String(SEARCH_LIMIT) })
   return getJson<ComplexSearchResult[]>(`/api/complexes?${params}`, signal)

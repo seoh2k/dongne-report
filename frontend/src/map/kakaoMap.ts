@@ -1,7 +1,7 @@
-import type { MapFactory, MapMarker, MapView } from './mapView'
+import type { ComplexPin, MapFactory, MapMarker, MapPadding, MapView } from './mapView'
 
 /*
- * 카카오맵 JavaScript SDK를 감싼다. SDK는 지도 화면에 들어올 때만 불러온다(화면 설계: 리포트 첫 화면을 가볍게).
+ * 카카오맵 JavaScript SDK를 감싼다. 지도는 화면 오른쪽(휴대폰은 화면 전체)에 계속 떠 있다(결정 008).
  * SDK의 타입 정의 패키지를 쓰지 않고, 여기서 쓰는 기능만 최소한으로 적었다.
  * 주의: 이 파일은 실제 카카오 서버 없이는 확인할 수 없어 자동 테스트가 없다. 화면 테스트는 가짜 MapView로 한다.
  */
@@ -17,6 +17,7 @@ interface KakaoMaps {
   Map: new (container: HTMLElement, options: { center: KakaoLatLng; level: number }) => {
     setBounds(bounds: unknown, paddingTop?: number, paddingRight?: number, paddingBottom?: number, paddingLeft?: number): void
     setCenter(latLng: KakaoLatLng): void
+    setLevel(level: number): void
     relayout(): void
   }
   CustomOverlay: new (options: {
@@ -37,6 +38,7 @@ declare global {
 const SDK_URL = 'https://dapi.kakao.com/v2/maps/sdk.js'
 /** 단지 주변 2km 안팎이 한 화면에 들어오는 확대 단계. 점이 하나뿐일 때 쓴다 */
 const DEFAULT_LEVEL = 5
+const NO_PADDING: MapPadding = { top: 40, right: 40, bottom: 40, left: 40 }
 
 let sdkPromise: Promise<KakaoMaps> | null = null
 
@@ -75,15 +77,38 @@ export const createKakaoMap: MapFactory = async (container, center) => {
   const maps = await loadSdk(appKey)
   const map = new maps.Map(container, { center: new maps.LatLng(center.lat, center.lng), level: DEFAULT_LEVEL })
   let overlays: { setMap(map: unknown): void }[] = []
+  let pins = new Map<number, { overlay: { setMap(map: unknown): void }; element: HTMLElement }>()
 
   const view: MapView = {
+    setComplexes(points: ComplexPin[], onSelect: (id: number) => void) {
+      pins.forEach(({ overlay }) => overlay.setMap(null))
+      pins = new Map(
+        points.map((pin) => {
+          const element = pinElement(pin, onSelect)
+          const overlay = new maps.CustomOverlay({
+            position: new maps.LatLng(pin.lat, pin.lng),
+            content: element,
+            // 물방울 모양 핀이라 아래 꼭짓점이 좌표를 가리키게 한다.
+            yAnchor: 1,
+            zIndex: 0,
+            clickable: true,
+          })
+          overlay.setMap(map)
+          return [pin.id, { overlay, element }]
+        }),
+      )
+    },
+    setSelectedComplex(id: number | null) {
+      pins.forEach(({ element }, pinId) => element.classList.toggle('map-pin-hidden', pinId === id))
+    },
     setMarkers(markers: MapMarker[], onSelect: (id: string) => void) {
       overlays.forEach((overlay) => overlay.setMap(null))
       overlays = markers.map((marker) => {
         const overlay = new maps.CustomOverlay({
           position: new maps.LatLng(marker.lat, marker.lng),
           content: markerElement(marker, onSelect),
-          yAnchor: 0.5,
+          // 고른 단지는 단지 핀과 같은 물방울 모양이라 아래 꼭짓점을 좌표에 맞춘다.
+          yAnchor: marker.kind === 'complex' ? 1 : 0.5,
           // 단지 표시가 다른 마커에 가려지지 않게 맨 위에 둔다.
           zIndex: marker.kind === 'complex' ? 10 : 1,
           clickable: true,
@@ -92,20 +117,27 @@ export const createKakaoMap: MapFactory = async (container, center) => {
         return overlay
       })
     },
-    fitTo(points) {
-      if (points.length <= 1) {
-        if (points.length === 1) {
-          map.setCenter(new maps.LatLng(points[0].lat, points[0].lng))
-        }
+    fitTo(points, padding = NO_PADDING) {
+      if (points.length === 0) {
+        return
+      }
+      if (points.length === 1) {
+        map.setLevel(DEFAULT_LEVEL)
+        map.setCenter(new maps.LatLng(points[0].lat, points[0].lng))
         return
       }
       const bounds = new maps.LatLngBounds()
       points.forEach((point) => bounds.extend(new maps.LatLng(point.lat, point.lng)))
-      map.setBounds(bounds, 40, 40, 40, 40)
+      map.setBounds(bounds, padding.top, padding.right, padding.bottom, padding.left)
+    },
+    relayout() {
+      map.relayout()
     },
     destroy() {
       overlays.forEach((overlay) => overlay.setMap(null))
+      pins.forEach(({ overlay }) => overlay.setMap(null))
       overlays = []
+      pins = new Map()
     },
   }
   return view
@@ -116,12 +148,38 @@ function markerElement(marker: MapMarker, onSelect: (id: string) => void): HTMLE
   const button = document.createElement('button')
   button.type = 'button'
   button.className = `map-marker map-marker-${marker.kind}`
-  button.textContent = marker.symbol
+  // 글자를 따로 감싸서, 물방울 모양처럼 버튼을 돌려도 글자는 똑바로 세울 수 있게 한다.
+  const symbol = document.createElement('span')
+  symbol.className = 'map-marker-symbol'
+  symbol.textContent = marker.symbol
+  button.appendChild(symbol)
   button.title = marker.label
   button.setAttribute('aria-label', marker.label)
   button.addEventListener('click', (event) => {
     event.stopPropagation()
     onSelect(marker.id)
+  })
+  return button
+}
+
+/** 핀 안에 넣는 아파트 아이콘. 고정된 SVG 문자열이라 사용자 입력이 섞이지 않는다 */
+const APARTMENT_ICON =
+  '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+  '<path d="M3 15V2.5A1.5 1.5 0 0 1 4.5 1h7A1.5 1.5 0 0 1 13 2.5V15h-3.2v-3H6.2v3z"/>' +
+  '<path fill="var(--pin-window)" d="M5.2 3.5h1.6v1.6H5.2zm4 0h1.6v1.6H9.2zm-4 3h1.6v1.6H5.2zm4 0h1.6v1.6H9.2z"/>' +
+  '</svg>'
+
+/** 첫 화면의 단지 핀. 이름은 누르기 전에는 툴팁과 화면 낭독기로만 알려준다 */
+function pinElement(pin: ComplexPin, onSelect: (id: number) => void): HTMLElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'map-pin'
+  button.innerHTML = APARTMENT_ICON
+  button.title = pin.name
+  button.setAttribute('aria-label', pin.name)
+  button.addEventListener('click', (event) => {
+    event.stopPropagation()
+    onSelect(pin.id)
   })
   return button
 }

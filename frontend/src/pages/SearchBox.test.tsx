@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ComplexSearchResult } from '../api/complexes'
-import { SearchPage } from './SearchPage'
+import { SearchBox } from './SearchBox'
 
 const hyers: ComplexSearchResult = {
   id: 24,
@@ -28,13 +28,13 @@ function mockFetch(status: number, body: unknown) {
 async function typeQuery(text: string) {
   render(
     <MemoryRouter>
-      <SearchPage />
+      <SearchBox />
     </MemoryRouter>,
   )
   await userEvent.type(screen.getByLabelText('단지명이나 주소'), text)
 }
 
-describe('SearchPage', () => {
+describe('SearchBox', () => {
   it('한 글자면 안내만 보여주고 요청하지 않는다', async () => {
     const fetchMock = mockFetch(200, [])
 
