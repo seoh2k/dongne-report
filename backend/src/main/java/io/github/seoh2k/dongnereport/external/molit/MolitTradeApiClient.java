@@ -1,5 +1,6 @@
 package io.github.seoh2k.dongnereport.external.molit;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
@@ -89,7 +90,7 @@ public class MolitTradeApiClient implements TradeSource {
 
     private String requestPage(String regionCode, YearMonth dealMonth, int pageNo) {
         try {
-            return restClient.get()
+            byte[] bytes = restClient.get()
                     .uri(builder -> builder
                             .path("/getRTMSDataSvcAptTradeDev")
                             .queryParam("serviceKey", "{serviceKey}")
@@ -100,11 +101,14 @@ public class MolitTradeApiClient implements TradeSource {
                             .build(properties.serviceKey(), regionCode, dealMonth.format(DEAL_YMD),
                                     properties.pageSize(), pageNo))
                     .retrieve()
-                    .body(String.class);
+                    .body(byte[].class);
+            // 공공데이터포털은 Content-Type에 charset 없이 application/xml을 보낸다.
+            // 문자열로 받으면 Spring이 ISO-8859-1로 읽어 한글이 깨지므로, 바이트로 받아 UTF-8로 읽는다.
+            return bytes == null ? "" : new String(bytes, StandardCharsets.UTF_8);
         } catch (RestClientResponseException e) {
             int status = e.getStatusCode().value();
             // 4xx 중에서도 본문이 공공데이터포털 오류 형식이면 그 코드로 판단한다.
-            String body = e.getResponseBodyAsString();
+            String body = e.getResponseBodyAsString(StandardCharsets.UTF_8);
             if (body.contains("OpenAPI_ServiceResponse")) {
                 return body;
             }

@@ -72,6 +72,21 @@ class TagoBusStopClientTest {
     }
 
     @Test
+    void readsKoreanNameAsUtf8WhenServerSendsNoCharset() {
+        // 실제 TAGO 응답은 Content-Type이 charset 없는 application/xml이다(2026-11-28 확인).
+        TagoBusStopClient single = clientWithKey(KEY, 100);
+        server.expect(once(), request -> { }).andRespond(withSuccess("""
+                <response><header><resultCode>00</resultCode><resultMsg>OK</resultMsg></header>
+                <body><items><item><citycode>31160</citycode><gpslati>37.3687</gpslati><gpslong>126.9368</gpslong>
+                <nodeid>GGB225000091</nodeid><nodenm>산본래미안아파트</nodenm></item></items>
+                <numOfRows>100</numOfRows><pageNo>1</pageNo><totalCount>1</totalCount></body></response>
+                """, MediaType.APPLICATION_XML));
+
+        assertThat(single.fetchNear(POINT)).extracting(RawBusStop::name).containsExactly("산본래미안아파트");
+        server.verify();
+    }
+
+    @Test
     void retriesServerError() {
         TagoBusStopClient single = clientWithKey(KEY, 100);
         server.expect(times(2), request -> { }).andRespond(withServerError());

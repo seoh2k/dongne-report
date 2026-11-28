@@ -54,6 +54,9 @@ class MolitTradeApiClientTest {
         List<RawTrade> trades = client.fetchMonth("41410", YearMonth.of(2026, 9));
 
         assertThat(trades).hasSize(2);
+        // 응답 헤더에 charset이 없어도 한글이 깨지지 않아야 한다.
+        assertThat(trades.get(0).aptName()).isEqualTo("래미안하이어스");
+        assertThat(trades.get(0).umdName()).isEqualTo("산본동");
         server.verify();
     }
 
