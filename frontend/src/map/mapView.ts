@@ -23,6 +23,19 @@ export interface ComplexPin {
   lng: number
 }
 
+/** 축소했을 때 가까운 단지를 묶은 숫자 */
+export interface ClusterPin {
+  count: number
+  lat: number
+  lng: number
+}
+
+/** 지도에 보이는 범위와 확대 단계(카카오맵 기준, 숫자가 작을수록 확대) */
+export interface MapViewport {
+  bounds: { swLat: number; swLng: number; neLat: number; neLng: number }
+  level: number
+}
+
 /** 범위를 맞출 때 가장자리에서 비울 픽셀. 휴대폰에서는 검색창과 아래 카드에 가리지 않게 넓힌다 */
 export interface MapPadding {
   top: number
@@ -34,6 +47,12 @@ export interface MapPadding {
 export interface MapView {
   /** 모든 단지 점을 그린다. 점을 누르면 onSelect가 단지 id로 불린다 */
   setComplexes(pins: ComplexPin[], onSelect: (id: number) => void): void
+  /** 단지 묶음 숫자를 그린다. 숫자를 누르면 onSelect가 불린다 */
+  setClusters(clusters: ClusterPin[], onSelect: (cluster: ClusterPin) => void): void
+  /** 그 자리를 중심으로 확대한다. 묶음 숫자를 눌렀을 때 쓴다 */
+  zoomInAt(point: { lat: number; lng: number }): void
+  /** 지도 이동이나 확대가 끝날 때마다 보이는 범위를 알려준다. 처음 만들어졌을 때도 한 번 알려준다 */
+  onIdle(listener: (viewport: MapViewport) => void): void
   /** 고른 단지의 점은 감춘다. 그 자리에는 ★ 마커가 그려진다. null이면 모두 보인다 */
   setSelectedComplex(id: number | null): void
   /** 고른 단지 주변 마커(★, 학교, 역, 버스)를 모두 지우고 새로 그린다 */

@@ -1,4 +1,4 @@
-import type { ComplexPin, MapFactory, MapMarker, MapPadding, MapView } from './mapView'
+import type { ClusterPin, ComplexPin, MapFactory, MapMarker, MapPadding, MapView, MapViewport } from './mapView'
 
 /*
  * 카카오맵 JavaScript SDK를 감싼다. 지도는 화면 오른쪽(휴대폰은 화면 전체)에 계속 떠 있다(결정 008).
@@ -8,6 +8,12 @@ import type { ComplexPin, MapFactory, MapMarker, MapPadding, MapView } from './m
 
 interface KakaoLatLng {
   getLat(): number
+  getLng(): number
+}
+
+interface KakaoBounds {
+  getSouthWest(): KakaoLatLng
+  getNorthEast(): KakaoLatLng
 }
 
 interface KakaoMaps {
@@ -17,8 +23,13 @@ interface KakaoMaps {
   Map: new (container: HTMLElement, options: { center: KakaoLatLng; level: number }) => {
     setBounds(bounds: unknown, paddingTop?: number, paddingRight?: number, paddingBottom?: number, paddingLeft?: number): void
     setCenter(latLng: KakaoLatLng): void
-    setLevel(level: number): void
+    setLevel(level: number, options?: { anchor?: KakaoLatLng }): void
+    getLevel(): number
+    getBounds(): KakaoBounds
     relayout(): void
+  }
+  event: {
+    addListener(target: unknown, type: string, handler: () => void): void
   }
   CustomOverlay: new (options: {
     position: KakaoLatLng
@@ -78,8 +89,48 @@ export const createKakaoMap: MapFactory = async (container, center) => {
   const map = new maps.Map(container, { center: new maps.LatLng(center.lat, center.lng), level: DEFAULT_LEVEL })
   let overlays: { setMap(map: unknown): void }[] = []
   let pins = new Map<number, { overlay: { setMap(map: unknown): void }; element: HTMLElement }>()
+  let clusterOverlays: { setMap(map: unknown): void }[] = []
+  // 단지 핀은 지도를 움직일 때마다 다시 그리므로, 고른 단지를 기억해 뒀다가 새 핀에도 적용한다.
+  let selectedId: number | null = null
+
+  function viewport(): MapViewport {
+    const bounds = map.getBounds()
+    const sw = bounds.getSouthWest()
+    const ne = bounds.getNorthEast()
+    return {
+      bounds: { swLat: sw.getLat(), swLng: sw.getLng(), neLat: ne.getLat(), neLng: ne.getLng() },
+      level: map.getLevel(),
+    }
+  }
 
   const view: MapView = {
+    onIdle(listener: (value: MapViewport) => void) {
+      maps.event.addListener(map, 'idle', () => listener(viewport()))
+      listener(viewport())
+    },
+    setClusters(clusters: ClusterPin[], onSelect: (cluster: ClusterPin) => void) {
+      clusterOverlays.forEach((overlay) => overlay.setMap(null))
+      clusterOverlays = clusters.map((cluster) => {
+        const overlay = new maps.CustomOverlay({
+          position: new maps.LatLng(cluster.lat, cluster.lng),
+          content: clusterElement(cluster, onSelect),
+          yAnchor: 0.5,
+          zIndex: 0,
+          clickable: true,
+        })
+        overlay.setMap(map)
+        return overlay
+      })
+    },
+    zoomInAt(point: { lat: number; lng: number }) {
+      const target = new maps.LatLng(point.lat, point.lng)
+      const level = map.getLevel()
+      if (level <= 2) {
+        map.setCenter(target)
+        return
+      }
+      map.setLevel(Math.max(1, level - 2), { anchor: target })
+    },
     setComplexes(points: ComplexPin[], onSelect: (id: number) => void) {
       pins.forEach(({ overlay }) => overlay.setMap(null))
       pins = new Map(
@@ -97,8 +148,10 @@ export const createKakaoMap: MapFactory = async (container, center) => {
           return [pin.id, { overlay, element }]
         }),
       )
+      view.setSelectedComplex(selectedId)
     },
     setSelectedComplex(id: number | null) {
+      selectedId = id
       pins.forEach(({ element }, pinId) => element.classList.toggle('map-pin-hidden', pinId === id))
     },
     setMarkers(markers: MapMarker[], onSelect: (id: string) => void) {
@@ -136,8 +189,10 @@ export const createKakaoMap: MapFactory = async (container, center) => {
     destroy() {
       overlays.forEach((overlay) => overlay.setMap(null))
       pins.forEach(({ overlay }) => overlay.setMap(null))
+      clusterOverlays.forEach((overlay) => overlay.setMap(null))
       overlays = []
       pins = new Map()
+      clusterOverlays = []
     },
   }
   return view
@@ -180,6 +235,21 @@ function pinElement(pin: ComplexPin, onSelect: (id: number) => void): HTMLElemen
   button.addEventListener('click', (event) => {
     event.stopPropagation()
     onSelect(pin.id)
+  })
+  return button
+}
+
+/** 단지 묶음 숫자. 많을수록 조금 크게 그린다 */
+function clusterElement(cluster: ClusterPin, onSelect: (cluster: ClusterPin) => void): HTMLElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  const size = cluster.count >= 1000 ? 'lg' : cluster.count >= 100 ? 'md' : 'sm'
+  button.className = `map-cluster map-cluster-${size}`
+  button.textContent = cluster.count.toLocaleString('ko-KR')
+  button.setAttribute('aria-label', `단지 ${cluster.count}곳, 눌러서 확대`)
+  button.addEventListener('click', (event) => {
+    event.stopPropagation()
+    onSelect(cluster)
   })
   return button
 }

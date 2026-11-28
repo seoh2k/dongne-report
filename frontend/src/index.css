@@ -520,6 +520,45 @@ body {
   transform: rotate(-45deg) scale(1.2);
 }
 
+/* 축소했을 때 가까운 단지를 묶은 숫자(결정 009). 단지 핀과 같은 색 계열이다 */
+.map-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgb(74 91 212 / 0.88);
+  border: 3px solid rgb(255 255 255 / 0.9);
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgb(30 40 120 / 0.35);
+  cursor: pointer;
+}
+
+.map-cluster-md {
+  min-width: 44px;
+  height: 44px;
+  font-size: 14px;
+}
+
+.map-cluster-lg {
+  min-width: 54px;
+  height: 54px;
+  font-size: 15px;
+}
+
+.map-cluster:hover,
+.map-cluster:focus-visible {
+  background: rgb(58 74 196);
+}
+
+.shell.has-selection .map-cluster {
+  opacity: 0.5;
+}
+
 .map-pin-hidden {
   display: none;
 }

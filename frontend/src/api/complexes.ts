@@ -44,7 +44,7 @@ export interface TradeReport {
 
 export const SEARCH_LIMIT = 10
 
-/** 첫 화면 지도에 찍을 단지 하나. id는 단지 묶음 id다 */
+/** 지도에 찍을 단지 하나. id는 단지 묶음 id다 */
 export interface ComplexPoint {
   id: number
   name: string
@@ -52,8 +52,35 @@ export interface ComplexPoint {
   lng: number
 }
 
-export function getComplexPoints(signal?: AbortSignal) {
-  return getJson<ComplexPoint[]>('/api/complexes/locations', signal)
+/** 지도에 보이는 범위. 남서쪽과 북동쪽 꼭짓점 */
+export interface MapBounds {
+  swLat: number
+  swLng: number
+  neLat: number
+  neLng: number
+}
+
+/** 지도를 축소했을 때 가까운 단지를 묶은 숫자 하나 */
+export interface ComplexCluster {
+  count: number
+  lat: number
+  lng: number
+}
+
+/** 지도 범위 조회 결과. 범위 안 단지가 많으면 clusters로 묶여 온다(결정 009) */
+export interface ComplexMapItems {
+  complexes: ComplexPoint[]
+  clusters: ComplexCluster[]
+}
+
+export function getMapItems(bounds: MapBounds, signal?: AbortSignal) {
+  const params = new URLSearchParams({
+    swLat: String(bounds.swLat),
+    swLng: String(bounds.swLng),
+    neLat: String(bounds.neLat),
+    neLng: String(bounds.neLng),
+  })
+  return getJson<ComplexMapItems>(`/api/complexes/locations?${params}`, signal)
 }
 
 export function searchComplexes(query: string, signal?: AbortSignal) {

@@ -3,27 +3,43 @@ import { Outlet, useMatch, useNavigate } from 'react-router'
 
 import {
   getComplex,
-  getComplexPoints,
+  getMapItems,
   getSchools,
   getTransit,
   type ComplexDetail,
-  type ComplexPoint,
+  type ComplexMapItems,
+  type MapBounds,
   type SchoolReport,
   type TransitReport,
 } from '../api/complexes'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { createKakaoMap } from '../map/kakaoMap'
-import type { MapFactory, MapPadding, MapView } from '../map/mapView'
+import type { MapFactory, MapPadding, MapView, MapViewport } from '../map/mapView'
 import { DEFAULT_LAYERS, buildMarkers, type Layer } from './map/mapMarkers'
 import { SearchBox } from './SearchBox'
 
-/** 처음 지도 중심: 군포시청 부근. 단지 점을 받으면 범위를 다시 맞춘다 */
-const GUNPO_CENTER = { lat: 37.3617, lng: 126.9352 }
+/** 처음 지도 중심: 서울시청 부근. 지도가 만들어지면 서비스 지역 전체로 범위를 맞춘다 */
+const START_CENTER = { lat: 37.5665, lng: 126.978 }
+/**
+ * 서비스 지역(서울·경기, 결정 009)을 감싸는 범위. 첫 화면은 이 범위로 맞추고,
+ * 지도 범위 조회도 이 안으로 잘라서 보낸다. 지도를 전국으로 축소해도 쓸데없이 넓게 묻지 않는다.
+ */
+const SERVICE_AREA: MapBounds = { swLat: 36.89, swLng: 126.37, neLat: 38.3, neLng: 127.86 }
+/**
+ * 휴대폰 첫 화면 범위: 서울. 화면이 좁아 서울·경기 전체를 맞추면 카카오맵 확대 단계가 한 칸 더 멀어져
+ * 충청도까지 보이므로, 휴대폰에서는 서울만 맞춘다. 숫자 묶음을 눌러 경기도로 옮겨 갈 수 있다.
+ */
+const SEOUL_AREA: MapBounds = { swLat: 37.42, swLng: 126.76, neLat: 37.71, neLng: 127.19 }
+/** 지도를 멈추고 이만큼 지나면 단지를 다시 받는다(ms). 끄는 동안 요청을 쌓지 않는다 */
+const VIEWPORT_DEBOUNCE_MS = 200
 export const MOBILE_QUERY = '(max-width: 767px)'
 
 /** 휴대폰 아래 카드가 접혀 있을 때 보이는 높이(px). CSS의 --sheet-peek과 같아야 한다 */
 const SHEET_PEEK = 220
 const MOBILE_PADDING: MapPadding = { top: 80, right: 24, bottom: SHEET_PEEK + 24, left: 24 }
+/** 휴대폰 첫 화면에는 아래 카드가 없으므로 검색창만 비운다 */
+const MOBILE_HOME_PADDING: MapPadding = { top: 70, right: 12, bottom: 12, left: 12 }
 const DESKTOP_PADDING: MapPadding = { top: 60, right: 40, bottom: 40, left: 40 }
 /** 이만큼 넘게 끌면 카드를 펴거나 접는다(px) */
 const DRAG_THRESHOLD = 30
@@ -57,7 +73,9 @@ export function MapShell({ mapFactory = createKakaoMap }: { mapFactory?: MapFact
   const containerRef = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<MapView | null>(null)
   const [mapFailed, setMapFailed] = useState(false)
-  const [pins, setPins] = useState<ComplexPoint[]>([])
+  const [viewport, setViewport] = useState<MapViewport | null>(null)
+  const debouncedViewport = useDebouncedValue(viewport, VIEWPORT_DEBOUNCE_MS)
+  const [items, setItems] = useState<ComplexMapItems>({ complexes: [], clusters: [] })
   const [selected, setSelected] = useState<SelectedData | null>(null)
   const [layers, setLayers] = useState(DEFAULT_LAYERS)
   const [markerInfo, setMarkerInfo] = useState<{ forId: number; markerId: string } | null>(null)
@@ -74,7 +92,7 @@ export function MapShell({ mapFactory = createKakaoMap }: { mapFactory?: MapFact
     }
     let cancelled = false
     let created: MapView | null = null
-    mapFactory(container, GUNPO_CENTER)
+    mapFactory(container, START_CENTER)
       .then((mapView) => {
         if (cancelled) {
           mapView.destroy()
@@ -105,14 +123,23 @@ export function MapShell({ mapFactory = createKakaoMap }: { mapFactory?: MapFact
     return () => observer.disconnect()
   }, [view])
 
-  // 첫 화면 지도에 찍을 모든 단지. 실패하면 점 없이 지도만 보여준다.
+  // 지도 이동이 끝날 때마다 보이는 범위를 받는다.
   useEffect(() => {
+    view?.onIdle(setViewport)
+  }, [view])
+
+  // 보이는 범위의 단지를 받는다. 범위 안 단지가 많으면 숫자로 묶여 온다(결정 009). 실패하면 이전 표시를 그대로 둔다.
+  useEffect(() => {
+    const bounds = debouncedViewport ? clipToServiceArea(debouncedViewport.bounds) : null
+    if (!bounds) {
+      return
+    }
     const controller = new AbortController()
-    getComplexPoints(controller.signal)
-      .then(setPins)
+    getMapItems(bounds, controller.signal)
+      .then(setItems)
       .catch(() => {})
     return () => controller.abort()
-  }, [])
+  }, [debouncedViewport])
 
   // 고른 단지의 위치, 학교, 교통. 리포트 패널도 같은 API를 따로 부른다(항목별 실패 처리를 유지하려고).
   useEffect(() => {
@@ -150,10 +177,11 @@ export function MapShell({ mapFactory = createKakaoMap }: { mapFactory?: MapFact
 
   useEffect(() => {
     view?.setComplexes(
-      pins.map((pin) => ({ id: pin.id, name: pin.name, lat: pin.lat, lng: pin.lng })),
+      items.complexes.map((pin) => ({ id: pin.id, name: pin.name, lat: pin.lat, lng: pin.lng })),
       (id) => navigate(`/report/${id}`),
     )
-  }, [view, pins, navigate])
+    view?.setClusters(items.clusters, (cluster) => view.zoomInAt(cluster))
+  }, [view, items, navigate])
 
   useEffect(() => {
     view?.setSelectedComplex(selectedId)
@@ -174,9 +202,18 @@ export function MapShell({ mapFactory = createKakaoMap }: { mapFactory?: MapFact
     }
     const padding = isMobile ? MOBILE_PADDING : DESKTOP_PADDING
     if (selectedId === null) {
-      if (pins.length > 0 && fittedKey.current !== 'home') {
+      const homePadding = isMobile ? MOBILE_HOME_PADDING : DESKTOP_PADDING
+      // 첫 화면은 서비스 지역 전체가 보이게 한 번만 맞춘다. 리포트에서 돌아왔을 때는 지도를 그대로 둔다.
+      if (fittedKey.current === null) {
         fittedKey.current = 'home'
-        view.fitTo(pins, padding)
+        const area = isMobile ? SEOUL_AREA : SERVICE_AREA
+        view.fitTo(
+          [
+            { lat: area.swLat, lng: area.swLng },
+            { lat: area.neLat, lng: area.neLng },
+          ],
+          homePadding,
+        )
       }
       return
     }
@@ -186,7 +223,7 @@ export function MapShell({ mapFactory = createKakaoMap }: { mapFactory?: MapFact
       fittedKey.current = key
       view.fitTo(markerSet.markers, padding)
     }
-  }, [view, pins, selectedId, markerSet, current?.schools, current?.transit, isMobile])
+  }, [view, selectedId, markerSet, current?.schools, current?.transit, isMobile])
 
   const info = markerInfo && markerInfo.forId === selectedId && markerSet ? markerSet.info[markerInfo.markerId] : undefined
 
@@ -303,12 +340,23 @@ export function MapShell({ mapFactory = createKakaoMap }: { mapFactory?: MapFact
 
         <p className="muted map-legend">
           {selectedId === null
-            ? '점을 누르면 단지 리포트를 보여줘요'
+            ? '단지를 누르면 리포트를, 숫자를 누르면 확대해서 보여줘요'
             : '★ 단지 · 초/중/고 학교 · 역 지하철역 · 버 버스정류장 · 거리는 직선거리예요'}
         </p>
       </section>
     </div>
   )
+}
+
+/** 지도 범위를 서비스 지역 안으로 자른다. 겹치지 않으면 null */
+function clipToServiceArea(bounds: MapBounds): MapBounds | null {
+  const clipped = {
+    swLat: Math.max(bounds.swLat, SERVICE_AREA.swLat),
+    swLng: Math.max(bounds.swLng, SERVICE_AREA.swLng),
+    neLat: Math.min(bounds.neLat, SERVICE_AREA.neLat),
+    neLng: Math.min(bounds.neLng, SERVICE_AREA.neLng),
+  }
+  return clipped.swLat < clipped.neLat && clipped.swLng < clipped.neLng ? clipped : null
 }
 
 /** 주소의 단지 ID가 양의 정수가 아니면 null */
