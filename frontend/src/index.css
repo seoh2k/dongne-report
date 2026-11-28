@@ -119,6 +119,59 @@ body {
 }
 
 /* 리포트 화면 */
+.report-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.report-topbar .back-link {
+  margin-bottom: 0;
+}
+
+.share {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.share-button {
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--accent);
+  background: none;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.share-message {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.share-manual {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.share-manual input {
+  width: 220px;
+  max-width: 60vw;
+  padding: 6px 8px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
 .report-header h1 {
   margin: 0 0 4px;
   font-size: 1.5rem;
@@ -149,6 +202,9 @@ body {
 }
 
 .area-tab {
+  /* 안의 화면 낭독기용 글자(visually-hidden)가 탭 안에 머물게 한다.
+     없으면 그 글자가 가로 스크롤 영역을 벗어나 페이지 전체를 넓힌다. */
+  position: relative;
   flex: none;
   padding: 6px 14px;
   font-size: 0.9rem;

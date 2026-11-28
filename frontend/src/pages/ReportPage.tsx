@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { getComplex, type ComplexDetail } from '../api/complexes'
 import { ApiError } from '../api/http'
 import { NotFoundPage } from './NotFoundPage'
+import { ShareButton } from './report/ShareButton'
 import { SchoolSection } from './report/SchoolSection'
 import { TradeSection } from './report/TradeSection'
 import { TransitSection } from './report/TransitSection'
@@ -16,7 +17,7 @@ type DetailOutcome =
 
 /**
  * 리포트 화면. 항목마다 따로 불러와서, 한 항목이 실패해도 다른 항목은 보여준다.
- * 지금은 단지 기본 정보, 실거래가, 가까운 학교, 교통까지 있다. 지도는 다음 단계에서 붙인다.
+ * 단지 기본 정보, 실거래가, 가까운 학교, 교통을 보여주고, 지도는 "지도 보기"로 따로 연다.
  */
 export function ReportPage() {
   const params = useParams()
@@ -66,9 +67,13 @@ function Report({ id }: { id: number }) {
 
   return (
     <main className="page">
-      <Link to="/" className="back-link">
-        ← 검색으로
-      </Link>
+      <div className="report-topbar">
+        <Link to="/" className="back-link">
+          ← 검색으로
+        </Link>
+        {/* 공유 주소는 지금 보고 있는 화면이 아니라 언제나 리포트 주소다 */}
+        <ShareButton url={`${window.location.origin}/report/${id}`} title={detail?.name} />
+      </div>
 
       {outcome === null && <p className="muted">불러오는 중…</p>}
       {detail && <ComplexHeader detail={detail} />}
