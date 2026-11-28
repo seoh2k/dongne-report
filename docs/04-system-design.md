@@ -313,11 +313,15 @@ erDiagram
 
 ### 자료 기준일
 
-`GET /api/sources`
+별도 API를 두지 않고, 항목마다 응답에 기준일을 함께 보낸다. 항목별로 실패할 수 있게 API를 나눈 것과 같은 이유다.
 
-```json
-[ { "name": "국토교통부 아파트 매매 실거래가", "baseDate": "2026-10-31" } ]
-```
+| 항목 | 필드 |
+|---|---|
+| 실거래 | `baseDate` (결정 005) |
+| 학교 | `baseDate` |
+| 교통 | `stationBaseDate`, `busBaseDate` |
+
+처음 설계한 `GET /api/sources`는 만들지 않았다.
 
 ### 오류 응답 예시
 
