@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 
 import { getComplex, type ComplexDetail } from '../api/complexes'
 import { ApiError } from '../api/http'
+import { rememberRecent } from '../hooks/useRecentComplexes'
 import { NotFoundPage } from './NotFoundPage'
 import { ShareButton } from './report/ShareButton'
 import { SchoolSection } from './report/SchoolSection'
@@ -36,7 +37,11 @@ function Report({ id }: { id: number }) {
   useEffect(() => {
     const controller = new AbortController()
     getComplex(id, controller.signal)
-      .then((detail) => setOutcome({ id, detail }))
+      .then((detail) => {
+        setOutcome({ id, detail })
+        // 첫 화면의 "최근 본 단지"에 쓴다. 이 브라우저에만 저장한다.
+        rememberRecent({ id: detail.id, name: detail.name, address: detail.roadAddress })
+      })
       .catch((error: unknown) => {
         if (controller.signal.aborted) {
           return

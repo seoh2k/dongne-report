@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { Outlet, useMatch, useNavigate } from 'react-router'
+import { Link, Outlet, useMatch, useNavigate } from 'react-router'
 
 import {
   getComplex,
@@ -13,6 +13,7 @@ import {
   type TransitReport,
 } from '../api/complexes'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { LogoMark } from '../components/Logo'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { createKakaoMap } from '../map/kakaoMap'
 import type { MapFactory, MapPadding, MapView, MapViewport } from '../map/mapView'
@@ -38,8 +39,9 @@ export const MOBILE_QUERY = '(max-width: 767px)'
 /** 휴대폰 아래 카드가 접혀 있을 때 보이는 높이(px). CSS의 --sheet-peek과 같아야 한다 */
 const SHEET_PEEK = 220
 const MOBILE_PADDING: MapPadding = { top: 80, right: 24, bottom: SHEET_PEEK + 24, left: 24 }
-/** 휴대폰 첫 화면에는 아래 카드가 없으므로 검색창만 비운다 */
-const MOBILE_HOME_PADDING: MapPadding = { top: 70, right: 12, bottom: 12, left: 12 }
+/** 휴대폰 첫 화면의 아래 카드가 접혀 있을 때 보이는 높이(px). CSS의 --sheet-peek-home과 같아야 한다 */
+const HOME_SHEET_PEEK = 150
+const MOBILE_HOME_PADDING: MapPadding = { top: 70, right: 12, bottom: HOME_SHEET_PEEK + 12, left: 12 }
 const DESKTOP_PADDING: MapPadding = { top: 60, right: 40, bottom: 40, left: 40 }
 /** 이만큼 넘게 끌면 카드를 펴거나 접는다(px) */
 const DRAG_THRESHOLD = 30
@@ -275,22 +277,24 @@ export function MapShell({ mapFactory = createKakaoMap }: { mapFactory?: MapFact
     <div className={`shell${selectedId !== null ? ' has-selection' : ''}`}>
       <aside className="panel">
         <div className="panel-search">
+          <Link to="/" className="brand" aria-label="동네 리포트 처음으로">
+            <LogoMark size={32} />
+            <span className="brand-name">동네 리포트</span>
+          </Link>
           <SearchBox />
         </div>
         <div className={`panel-body${sheetFull ? ' sheet-full' : ''}`}>
-          {selectedId !== null && (
-            <button
-              type="button"
-              className="sheet-handle"
-              aria-expanded={sheetFull}
-              aria-label={sheetFull ? '리포트 접기' : '리포트 전체 보기'}
-              onPointerDown={onHandlePointerDown}
-              onPointerUp={onHandlePointerUp}
-              onClick={onHandleClick}
-            >
-              <span className="sheet-grip" aria-hidden="true" />
-            </button>
-          )}
+          <button
+            type="button"
+            className="sheet-handle"
+            aria-expanded={sheetFull}
+            aria-label={`${selectedId !== null ? '리포트' : '안내'} ${sheetFull ? '접기' : '전체 보기'}`}
+            onPointerDown={onHandlePointerDown}
+            onPointerUp={onHandlePointerUp}
+            onClick={onHandleClick}
+          >
+            <span className="sheet-grip" aria-hidden="true" />
+          </button>
           <Outlet />
         </div>
       </aside>

@@ -336,6 +336,19 @@ describe('ReportPage', () => {
     expect(screen.queryByRole('link', { name: '지도 보기' })).not.toBeInTheDocument()
   })
 
+  it('리포트를 열면 최근 본 단지로 이 브라우저에 저장한다', async () => {
+    window.localStorage.clear()
+    mockApi({ '/api/complexes/24': () => json(200, detail) })
+
+    renderAt('/report/24')
+
+    await screen.findByRole('heading', { name: '래미안하이어스' })
+    expect(JSON.parse(window.localStorage.getItem('dongne.recentComplexes') ?? '[]')).toEqual([
+      { id: 24, name: '래미안하이어스', address: '경기도 군포시 금산로 91' },
+    ])
+    window.localStorage.clear()
+  })
+
   it('주소의 단지 ID가 숫자가 아니면 요청하지 않는다', () => {
     const fetchMock = mockApi({})
 

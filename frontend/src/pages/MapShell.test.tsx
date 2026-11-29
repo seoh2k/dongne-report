@@ -157,7 +157,8 @@ describe('MapShell', () => {
     expect(url).toContain('swLat=37.3')
     expect(url).toContain('neLng=127')
     expect(state.markers).toEqual([])
-    expect(screen.getByRole('heading', { name: '동네 리포트' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '우리 동네 아파트, 한 장으로 살펴봐요' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '동네 리포트 처음으로' })).toHaveAttribute('href', '/')
   })
 
   it('묶음 숫자를 누르면 그 자리를 확대한다', async () => {
@@ -314,5 +315,17 @@ describe('MapShell', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '리포트 접기' }))
     expect(screen.getByRole('button', { name: '리포트 전체 보기' })).toBeInTheDocument()
+  })
+
+  it('첫 화면에도 아래 카드 손잡이가 있어 안내를 펴고 접을 수 있다', async () => {
+    mockApi({})
+    const { factory } = fakeMap()
+    renderApp(factory, '/')
+
+    const handle = await screen.findByRole('button', { name: '안내 전체 보기' })
+    expect(handle).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(handle)
+    expect(screen.getByRole('button', { name: '안내 접기' })).toHaveAttribute('aria-expanded', 'true')
   })
 })

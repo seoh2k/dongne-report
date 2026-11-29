@@ -83,6 +83,20 @@ export function getMapItems(bounds: MapBounds, signal?: AbortSignal) {
   return getJson<ComplexMapItems>(`/api/complexes/locations?${params}`, signal)
 }
 
+/** 첫 화면의 "최근 3개월 거래가 많은 단지" 한 줄 */
+export interface PopularComplex {
+  id: number
+  name: string
+  dongName: string
+  roadAddress: string | null
+  buildYear: number | null
+  tradeCount: number
+}
+
+export function getPopularComplexes(signal?: AbortSignal) {
+  return getJson<PopularComplex[]>('/api/complexes/popular?limit=5', signal)
+}
+
 export function searchComplexes(query: string, signal?: AbortSignal) {
   const params = new URLSearchParams({ query, limit: String(SEARCH_LIMIT) })
   return getJson<ComplexSearchResult[]>(`/api/complexes?${params}`, signal)
