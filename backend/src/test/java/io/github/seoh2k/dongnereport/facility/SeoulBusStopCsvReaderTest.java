@@ -29,6 +29,23 @@ class SeoulBusStopCsvReaderTest {
     }
 
     @Test
+    void skipsHanRiverBoatDocks() {
+        // 2026-11-02 파일의 실제 머리글과 줄 모양이다.
+        String csv = """
+                NODE_ID,ARS_ID,정류소명,X좌표,Y좌표,정류소타입
+                123000689,00001,한강버스.잠실선착장,127.084778,37.518944,한강선착장
+                100000001,01001,종로2가사거리,126.987752,37.569808,중앙차로
+                100000003,01003,삼청공원,126.98,37.59,마을버스
+                """;
+
+        SeoulBusStopCsvReader.Result result = reader.read(csv.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(result.stops()).extracting(SeoulBusStopCsvReader.SeoulBusStop::name)
+                .containsExactly("종로2가사거리", "삼청공원");
+        assertThat(result.notBus()).isEqualTo(1);
+    }
+
+    @Test
     void skipsRowsWithMissingValues() {
         String csv = """
                 정류소ID,정류소명,X좌표,Y좌표

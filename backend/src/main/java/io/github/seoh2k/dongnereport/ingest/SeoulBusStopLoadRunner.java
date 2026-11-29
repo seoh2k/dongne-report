@@ -56,7 +56,7 @@ public class SeoulBusStopLoadRunner implements ApplicationRunner {
             }
             int saved = store.replaceSeoulFile(result.stops(), baseDate);
             recorder.succeed(runId, saved);
-            log.info("서울 버스정류장 적재 완료: 저장 {}, 값 오류 {}", saved, result.invalid());
+            log.info("서울 버스정류장 적재 완료: 저장 {}, 값 오류 {}, 버스정류장 아님 {}", saved, result.invalid(), result.notBus());
         } catch (IOException | RuntimeException e) {
             recorder.fail(runId, e.getClass().getSimpleName() + ": " + e.getMessage());
             throw e;

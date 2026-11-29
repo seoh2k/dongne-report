@@ -24,6 +24,7 @@ public class SeoulBusStopCsvReader {
     static final String NAME = "정류소명";
     static final String X = "X좌표";
     static final String Y = "Y좌표";
+    static final String TYPE = "정류소타입";
 
     /** 서울과 경계 부근을 넉넉히 감싸는 범위. 이 밖의 좌표는 잘못된 값으로 본다 */
     static final double MIN_LAT = 37.40;
@@ -39,6 +40,7 @@ public class SeoulBusStopCsvReader {
         REQUIRED.put(NAME, List.of("정류소명", "정류장명", "정류소 명", "STTN_NM"));
         REQUIRED.put(X, List.of("X좌표", "X 좌표", "경도", "GPS_X", "X"));
         REQUIRED.put(Y, List.of("Y좌표", "Y 좌표", "위도", "GPS_Y", "Y"));
+        OPTIONAL.put(TYPE, List.of("정류소타입", "정류소 타입", "정류장타입", "STTN_TYPE"));
     }
 
     public Result read(byte[] bytes) {
@@ -51,6 +53,7 @@ public class SeoulBusStopCsvReader {
         List<SeoulBusStop> stops = new ArrayList<>();
         int invalid = 0;
         int outOfSeoul = 0;
+        int notBus = 0;
         for (List<String> row : rows.subList(1, rows.size())) {
             if (CsvText.isBlankRow(row)) {
                 continue;
@@ -60,6 +63,11 @@ public class SeoulBusStopCsvReader {
             Optional<GeoPoint> location = parse(CsvText.cell(row, columns, Y), CsvText.cell(row, columns, X));
             if (id.isEmpty() || name.isEmpty() || location.isEmpty()) {
                 invalid++;
+                continue;
+            }
+            // 2026-11-02 파일에는 한강버스 선착장(정류소타입 "한강선착장")이 섞여 있다. 버스정류장이 아니므로 뺀다.
+            if (CsvText.cell(row, columns, TYPE).contains("선착장")) {
+                notBus++;
                 continue;
             }
             if (!inSeoul(location.get())) {
@@ -73,7 +81,7 @@ public class SeoulBusStopCsvReader {
             throw new IllegalArgumentException("좌표 대부분이 서울 범위 밖임(" + outOfSeoul + "/" + checked
                     + "). 좌표계가 경위도(WGS84)인지 확인해 주세요");
         }
-        return new Result(stops, invalid + outOfSeoul);
+        return new Result(stops, invalid + outOfSeoul, notBus);
     }
 
     private static Optional<GeoPoint> parse(String lat, String lng) {
@@ -92,7 +100,10 @@ public class SeoulBusStopCsvReader {
     public record SeoulBusStop(String id, String name, GeoPoint location) {
     }
 
-    /** @param invalid 값이 비었거나 좌표가 잘못되어 뺀 줄 */
-    public record Result(List<SeoulBusStop> stops, int invalid) {
+    /**
+     * @param invalid 값이 비었거나 좌표가 잘못되어 뺀 줄
+     * @param notBus  선착장처럼 버스정류장이 아니라서 뺀 줄
+     */
+    public record Result(List<SeoulBusStop> stops, int invalid, int notBus) {
     }
 }

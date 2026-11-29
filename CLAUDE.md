@@ -60,6 +60,7 @@ cd frontend && npm run build && npm run lint
 - 실거래: 군포시(41410) 2023-12 ~ 2026-11, 10,305건을 개발 DB에 수집했다. 실거래 단지 221곳이 묶음 185곳이다
 - 완성 기준: 7개 중 6개 확인. 남은 것은 표본 아파트 10곳을 공식 자료와 대조하기
 - 서울·경기 수집 전(2026-11-28): 실거래 API가 HTTP_ERROR로 멈춰 시군구 코드 검증과 3년치 수집을 못 했다. 수집 대상(`dongne.ingest.trade.region-codes`)은 아직 군포시뿐이다. 검증 후 코드를 넣고, 3년치 수집 → 좌표 갱신 → 버스(경기는 TAGO, 서울은 `--dongne.load.seoul-bus-stop-file`) 순서로 채운다. 화면의 "현재 군포시 아파트만 지원해요" 문구도 그때 바꾼다
+- 서울 버스정류장(2026-11-29): 서울시 파일(2026-11-02 기준, XLSX를 CSV로 바꿈) 11,215곳을 넣었다. 한강선착장 8곳은 뺐다. 기준일은 `--dongne.load.seoul-bus-stop-base-date=2026-11-02`로 준다
 - 처음 실행: 학교 `--dongne.load.school-file=CSV 경로`, 역 `--dongne.load.station-file=CSV 경로`(XLSX를 엑셀에서 CSV로 저장), 좌표 `--dongne.ingest.location.refresh-on-startup=true`, 버스 `--dongne.ingest.bus-stop.ingest-on-startup=true`로 한 번 실행해 채운다. 버스는 좌표가 있어야 한다
 - 테스트: GitHub Actions(`.github/workflows/ci.yml`)가 푸시마다 백엔드와 프론트엔드 테스트를 돌린다
 - 키: 카카오맵 JavaScript 키(`VITE_KAKAO_JS_KEY`)도 맨 위 `.env`에 둔다(`vite.config.ts`의 `envDir: '..'`). 카카오 앱의 JavaScript SDK 도메인에 `http://localhost:5173`을 등록했다
