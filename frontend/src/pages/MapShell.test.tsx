@@ -141,7 +141,7 @@ function renderApp(factory: MapFactory, path = '/') {
 const kinds = (markers: MapMarker[]) => markers.map((marker) => marker.kind)
 
 describe('MapShell', () => {
-  it('첫 화면은 서울·경기 전체로 맞추고, 보이는 범위의 단지와 묶음 숫자를 그린다', async () => {
+  it('첫 화면은 수도권 본토와 강화도·영종도까지 맞추고, 보이는 범위의 단지와 묶음 숫자를 그린다', async () => {
     const fetchMock = mockApi({})
     const { state, factory } = fakeMap()
 
@@ -150,7 +150,7 @@ describe('MapShell', () => {
     await vi.waitFor(() => expect(state.pins).toHaveLength(2))
     expect(state.clusters).toEqual([{ count: 128, lat: 37.5, lng: 127.03 }])
     expect(state.fitted[0]).toEqual([
-      { lat: 36.89, lng: 126.37 },
+      { lat: 36.89, lng: 126.1 },
       { lat: 38.3, lng: 127.86 },
     ])
     const url = fetchMock.mock.calls.map((call) => String(call[0])).find((u) => u.includes('locations'))!

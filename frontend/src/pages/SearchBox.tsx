@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { ApiError } from '../api/http'
 import { SEARCH_LIMIT, searchComplexes, type ComplexSearchResult } from '../api/complexes'
+import { useCoverageNotice } from '../hooks/useCoverage'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { MIN_KEYWORD_LENGTH, keywordLength } from './searchKeyword'
 
@@ -21,6 +22,7 @@ export function SearchBox() {
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebouncedValue(query, DEBOUNCE_MS)
   const [outcome, setOutcome] = useState<SearchOutcome | null>(null)
+  const coverageNotice = useCoverageNotice()
 
   const trimmed = debouncedQuery.trim()
   const isLongEnough = keywordLength(trimmed) >= MIN_KEYWORD_LENGTH
@@ -75,7 +77,7 @@ export function SearchBox() {
             {isLoading && <p className="muted">찾는 중…</p>}
             {errorMessage && <p className="error">{errorMessage}</p>}
             {results && results.length === 0 && (
-              <p className="muted">검색 결과가 없어요. 현재 군포시 아파트만 지원해요.</p>
+              <p className="muted">{coverageNotice ? `검색 결과가 없어요. ${coverageNotice}.` : '검색 결과가 없어요.'}</p>
             )}
           </div>
 

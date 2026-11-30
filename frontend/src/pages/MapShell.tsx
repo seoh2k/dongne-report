@@ -23,13 +23,18 @@ import { SearchBox } from './SearchBox'
 /** 처음 지도 중심: 서울시청 부근. 지도가 만들어지면 서비스 지역 전체로 범위를 맞춘다 */
 const START_CENTER = { lat: 37.5665, lng: 126.978 }
 /**
- * 서비스 지역(서울·경기, 결정 009)을 감싸는 범위. 첫 화면은 이 범위로 맞추고,
- * 지도 범위 조회도 이 안으로 잘라서 보낸다. 지도를 전국으로 축소해도 쓸데없이 넓게 묻지 않는다.
+ * 서비스 지역(서울·경기·인천, 결정 009, 010)을 감싸는 범위. 지도 범위 조회는 이 안으로 잘라서 보낸다.
+ * 지도를 전국으로 축소해도 쓸데없이 넓게 묻지 않는다. 서쪽 끝은 인천 옹진군의 먼 섬(백령도 부근)까지 넣는다.
  */
-const SERVICE_AREA: MapBounds = { swLat: 36.89, swLng: 126.37, neLat: 38.3, neLng: 127.86 }
+const SERVICE_AREA: MapBounds = { swLat: 36.89, swLng: 124.5, neLat: 38.3, neLng: 127.86 }
 /**
- * 휴대폰 첫 화면 범위: 서울. 화면이 좁아 서울·경기 전체를 맞추면 카카오맵 확대 단계가 한 칸 더 멀어져
- * 충청도까지 보이므로, 휴대폰에서는 서울만 맞춘다. 숫자 묶음을 눌러 경기도로 옮겨 갈 수 있다.
+ * PC 첫 화면 범위: 수도권 본토와 강화도·영종도까지. 먼 섬까지 맞추면 바다가 화면 대부분을 차지해서 뺀다.
+ * 섬 단지도 지도를 옮기면 보인다.
+ */
+const HOME_AREA: MapBounds = { swLat: 36.89, swLng: 126.1, neLat: 38.3, neLng: 127.86 }
+/**
+ * 휴대폰 첫 화면 범위: 서울. 화면이 좁아 수도권 전체를 맞추면 카카오맵 확대 단계가 한 칸 더 멀어져
+ * 충청도까지 보이므로, 휴대폰에서는 서울만 맞춘다. 숫자 묶음을 눌러 경기도와 인천으로 옮겨 갈 수 있다.
  */
 const SEOUL_AREA: MapBounds = { swLat: 37.42, swLng: 126.76, neLat: 37.71, neLng: 127.19 }
 /** 지도를 멈추고 이만큼 지나면 단지를 다시 받는다(ms). 끄는 동안 요청을 쌓지 않는다 */
@@ -208,7 +213,7 @@ export function MapShell({ mapFactory = createKakaoMap }: { mapFactory?: MapFact
       // 첫 화면은 서비스 지역 전체가 보이게 한 번만 맞춘다. 리포트에서 돌아왔을 때는 지도를 그대로 둔다.
       if (fittedKey.current === null) {
         fittedKey.current = 'home'
-        const area = isMobile ? SEOUL_AREA : SERVICE_AREA
+        const area = isMobile ? SEOUL_AREA : HOME_AREA
         view.fitTo(
           [
             { lat: area.swLat, lng: area.swLng },

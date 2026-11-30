@@ -2,6 +2,7 @@ package io.github.seoh2k.dongnereport.complex;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -14,32 +15,75 @@ import java.util.Set;
  * 도로명과 지번은 시 안에서 거의 겹치지 않고, 구가 새로 생기거나 바뀌어도(부천시, 화성시)
  * 주소 변환이 흔들리지 않기 때문이다.
  *
- * <p>목록은 실제 실거래 API 호출로 거래가 나오는지 확인해서 정했다. 수집 대상은
+ * <p>인천은 2026-07-01에 중구·동구가 제물포구·영종구로, 서구가 서해구·검단구로 바뀌었다(결정 010).
+ * 옛 중구·동구·서구 코드는 구 이름 없이 "인천광역시"까지만 붙인다. 옛 구 이름으로는 주소가 찾히지 않을 수 있고,
+ * 옛 구 하나가 새 구 둘로 나뉘어 코드만으로 어느 쪽인지 정할 수 없기 때문이다. 새 구의 코드는 실거래 API로 확인한 뒤 더한다.
+ *
+ * <p>목록은 실제 실거래 API 호출로 거래가 나오는지 확인해서 정한다. 수집 대상은
  * application.properties의 dongne.ingest.trade.region-codes이고, 그 코드는 모두 여기 있어야 한다.
+ * 인천 코드는 아직 실거래 API로 확인하지 않았다(2026-11-30).
  */
 public final class RegionNames {
 
-    private static final Map<String, String> NAMES = build();
+    /** 시도. 화면의 지원 지역 안내를 만들 때 쓴다 */
+    public enum Sido {
+        SEOUL("서울"),
+        GYEONGGI("경기"),
+        INCHEON("인천");
+
+        private final String shortName;
+
+        Sido(String shortName) {
+            this.shortName = shortName;
+        }
+
+        public String shortName() {
+            return shortName;
+        }
+    }
+
+    /**
+     * @param addressPrefix 주소 앞에 붙일 이름. 예: "경기도 군포시"
+     * @param label         지원 지역 안내에 쓸 짧은 이름. 같은 시의 여러 코드는 같은 이름이다. 예: "군포시"
+     */
+    public record Region(String code, Sido sido, String addressPrefix, String label) {
+    }
+
+    private static final Map<String, Region> REGIONS = build();
 
     private RegionNames() {
     }
 
     public static Optional<String> of(String sggCode) {
-        return Optional.ofNullable(NAMES.get(sggCode));
+        return region(sggCode).map(Region::addressPrefix);
+    }
+
+    public static Optional<Region> region(String sggCode) {
+        return Optional.ofNullable(REGIONS.get(sggCode));
     }
 
     public static Set<String> codes() {
-        return NAMES.keySet();
+        return REGIONS.keySet();
     }
 
-    private static Map<String, String> build() {
-        Map<String, String> names = new LinkedHashMap<>();
-        seoul(names);
-        gyeonggi(names);
-        return Collections.unmodifiableMap(names);
+    /** 시도에 속한 지역의 짧은 이름들. 같은 시의 여러 코드는 한 번만 센다 */
+    public static List<String> labels(Sido sido) {
+        return REGIONS.values().stream()
+                .filter(region -> region.sido() == sido)
+                .map(Region::label)
+                .distinct()
+                .toList();
     }
 
-    private static void seoul(Map<String, String> names) {
+    private static Map<String, Region> build() {
+        Map<String, Region> regions = new LinkedHashMap<>();
+        seoul(regions);
+        gyeonggi(regions);
+        incheon(regions);
+        return Collections.unmodifiableMap(regions);
+    }
+
+    private static void seoul(Map<String, Region> regions) {
         String[][] gu = {
                 {"11110", "종로구"}, {"11140", "중구"}, {"11170", "용산구"}, {"11200", "성동구"},
                 {"11215", "광진구"}, {"11230", "동대문구"}, {"11260", "중랑구"}, {"11290", "성북구"},
@@ -50,11 +94,11 @@ public final class RegionNames {
                 {"11740", "강동구"},
         };
         for (String[] entry : gu) {
-            names.put(entry[0], "서울특별시 " + entry[1]);
+            put(regions, entry[0], Sido.SEOUL, "서울특별시 " + entry[1], "서울 " + entry[1]);
         }
     }
 
-    private static void gyeonggi(Map<String, String> names) {
+    private static void gyeonggi(Map<String, Region> regions) {
         // 일반구가 있는 시는 구 코드마다 시 이름을 붙인다.
         String[][] cities = {
                 {"41111", "수원시"}, {"41113", "수원시"}, {"41115", "수원시"}, {"41117", "수원시"},
@@ -77,7 +121,28 @@ public final class RegionNames {
                 {"41800", "연천군"}, {"41820", "가평군"}, {"41830", "양평군"},
         };
         for (String[] entry : cities) {
-            names.put(entry[0], "경기도 " + entry[1]);
+            put(regions, entry[0], Sido.GYEONGGI, "경기도 " + entry[1], entry[1]);
         }
+    }
+
+    /**
+     * 2026-07-01 이전 체계의 코드다. 개편으로 바뀐 중구·동구·서구는 구 이름을 붙이지 않는다(결정 010).
+     * 지원 지역 안내에는 바뀐 뒤의 구 이름을 쓴다.
+     */
+    private static void incheon(Map<String, Region> regions) {
+        String[][] unchanged = {
+                {"28177", "미추홀구"}, {"28185", "연수구"}, {"28200", "남동구"}, {"28237", "부평구"},
+                {"28245", "계양구"}, {"28710", "강화군"}, {"28720", "옹진군"},
+        };
+        for (String[] entry : unchanged) {
+            put(regions, entry[0], Sido.INCHEON, "인천광역시 " + entry[1], "인천 " + entry[1]);
+        }
+        put(regions, "28110", Sido.INCHEON, "인천광역시", "인천 제물포구·영종구");
+        put(regions, "28140", Sido.INCHEON, "인천광역시", "인천 제물포구·영종구");
+        put(regions, "28260", Sido.INCHEON, "인천광역시", "인천 서해구·검단구");
+    }
+
+    private static void put(Map<String, Region> regions, String code, Sido sido, String prefix, String label) {
+        regions.put(code, new Region(code, sido, prefix, label));
     }
 }

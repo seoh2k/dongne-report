@@ -14,15 +14,25 @@ const hyers: ComplexSearchResult = {
   buildYear: 2010,
 }
 
+/** 검색 응답을 정한다. 지원 지역(/api/coverage)은 군포시로 답하고, 돌려주는 목록에는 검색 요청만 담는다 */
 function mockFetch(status: number, body: unknown) {
-  const fetchMock = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' },
+  const searchCalls: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (url === '/api/coverage') {
+        return Promise.resolve(Response.json({ label: '군포시', regions: ['경기도 군포시'] }))
+      }
+      searchCalls.push(url)
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' },
+        }),
+      )
     }),
   )
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
+  return searchCalls
 }
 
 async function typeQuery(text: string) {
@@ -36,28 +46,28 @@ async function typeQuery(text: string) {
 
 describe('SearchBox', () => {
   it('한 글자면 안내만 보여주고 요청하지 않는다', async () => {
-    const fetchMock = mockFetch(200, [])
+    const searchCalls = mockFetch(200, [])
 
     await typeQuery('래')
 
     expect(screen.getByText('두 글자 이상 입력해 주세요.')).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 400))
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(searchCalls).toHaveLength(0)
   })
 
   it('검색 결과를 동, 도로명, 준공연도와 함께 보여주고 리포트로 연결한다', async () => {
-    const fetchMock = mockFetch(200, [hyers])
+    const searchCalls = mockFetch(200, [hyers])
 
     await typeQuery('래미안')
 
     const link = await screen.findByRole('link', { name: /래미안하이어스/ })
     expect(link).toHaveAttribute('href', '/report/24')
     expect(screen.getByText('산본동 · 금산로 91 · 2010년 준공')).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(String(fetchMock.mock.calls[0][0])).toContain('query=%EB%9E%98%EB%AF%B8%EC%95%88')
+    expect(searchCalls).toHaveLength(1)
+    expect(searchCalls[0]).toContain('query=%EB%9E%98%EB%AF%B8%EC%95%88')
   })
 
-  it('결과가 없으면 지원 지역을 안내한다', async () => {
+  it('결과가 없으면 서버가 알려 준 지원 지역을 안내한다', async () => {
     mockFetch(200, [])
 
     await typeQuery('없는단지')

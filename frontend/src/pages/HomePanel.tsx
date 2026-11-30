@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { getPopularComplexes, type PopularComplex } from '../api/complexes'
+import { useCoverageNotice } from '../hooks/useCoverage'
 import { useRecentComplexes } from '../hooks/useRecentComplexes'
 
 const STEPS = [
@@ -16,6 +17,7 @@ const STEPS = [
  */
 export function HomePanel() {
   const recent = useRecentComplexes()
+  const coverageNotice = useCoverageNotice()
   const [popular, setPopular] = useState<PopularComplex[] | null>(null)
   const [popularFailed, setPopularFailed] = useState(false)
 
@@ -98,7 +100,7 @@ export function HomePanel() {
         </section>
       )}
 
-      <p className="muted footnote">현재 군포시 아파트만 지원해요</p>
+      {coverageNotice && <p className="muted footnote">{coverageNotice}</p>}
     </div>
   )
 }

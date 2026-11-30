@@ -25,6 +25,18 @@ class RegionNamesTest {
     }
 
     @Test
+    void incheonUnchangedGuKeepsGuName() {
+        assertThat(RegionNames.of("28177")).contains("인천광역시 미추홀구");
+        assertThat(RegionNames.of("28710")).contains("인천광역시 강화군");
+    }
+
+    @Test
+    void incheonReorganizedGuUsesCityNameOnly() {
+        assertThat(RegionNames.of("28110")).contains("인천광역시");
+        assertThat(RegionNames.of("28260")).contains("인천광역시");
+    }
+
+    @Test
     void coversAllSeoulGu() {
         assertThat(RegionNames.codes().stream().filter(code -> code.startsWith("11"))).hasSize(25);
     }

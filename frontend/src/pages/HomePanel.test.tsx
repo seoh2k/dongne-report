@@ -12,10 +12,17 @@ const popular: PopularComplex[] = [
   { id: 14, name: '래미안하이어스', dongName: '산본동', roadAddress: '금산로 91', buildYear: 2010, tradeCount: 41 },
 ]
 
-function mockPopular(status: number, body: unknown) {
+/** 인기 단지 응답을 정한다. 지원 지역(/api/coverage)은 따로 정하지 않으면 군포시로 답한다 */
+function mockPopular(status: number, body: unknown, coverage: unknown = { label: '군포시', regions: ['경기도 군포시'] }) {
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })),
+    vi.fn((url: string) =>
+      Promise.resolve(
+        url === '/api/coverage'
+          ? Response.json(coverage)
+          : new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
+      ),
+    ),
   )
 }
 
@@ -87,5 +94,22 @@ describe('HomePanel', () => {
 
     expect(screen.queryByRole('heading', { name: '최근 본 단지' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '이렇게 써요' })).toBeInTheDocument()
+  })
+
+  it('서버가 알려 준 지원 지역을 안내한다', async () => {
+    mockPopular(200, [], { label: '서울, 군포시', regions: [] })
+
+    renderPanel()
+
+    expect(await screen.findByText('현재 서울, 군포시 아파트만 지원해요')).toBeInTheDocument()
+  })
+
+  it('수집한 지역이 없으면 지원 지역 안내를 숨긴다', async () => {
+    mockPopular(200, [], { label: null, regions: [] })
+
+    renderPanel()
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByText(/아파트만 지원해요/)).not.toBeInTheDocument()
   })
 })
