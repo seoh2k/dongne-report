@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -33,8 +35,23 @@ class ComplexDetailControllerTest {
                 .andExpect(jsonPath("$.name").value("래미안하이어스"))
                 .andExpect(jsonPath("$.roadAddress").value("경기도 군포시 금산로 91"))
                 .andExpect(jsonPath("$.buildYear").value(2010))
-                .andExpect(jsonPath("$.householdCount").isEmpty())
+                .andExpect(jsonPath("$.info").isEmpty())
                 .andExpect(jsonPath("$.location").isEmpty());
+    }
+
+    @Test
+    void returnsKaptInfoWithDatesAsText() throws Exception {
+        ComplexInfo info = new ComplexInfo(90, 1, 16, LocalDate.of(2003, 2, 18), "지역난방", "계단식", 100,
+                LocalDate.of(2026, 12, 2));
+        given(service.get(12)).willReturn(
+                new ComplexDetail(12, "용호마을동문", "경기도 군포시 용호1로46번길 3", 2003, info, null));
+
+        mockMvc.perform(get("/api/complexes/12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.householdCount").value(90))
+                .andExpect(jsonPath("$.info.parkingCount").value(100))
+                .andExpect(jsonPath("$.info.approvalDate").value("2003-02-18"))
+                .andExpect(jsonPath("$.info.baseDate").value("2026-12-02"));
     }
 
     @Test

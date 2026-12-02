@@ -3,6 +3,7 @@ package io.github.seoh2k.dongnereport.complex;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDate;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -34,17 +35,27 @@ class ComplexDetailServiceTest {
     }
 
     @Test
-    void householdCountIsNotCollectedYet() {
+    void infoIsNullWhenNotLinked() {
         ComplexDetail detail = serviceReturning(row("41410", "산본동", "1150", "금산로 91")).get(12);
 
-        assertThat(detail.householdCount()).isNull();
+        assertThat(detail.info()).isNull();
+    }
+
+    @Test
+    void passesInfoThrough() {
+        ComplexInfo info = new ComplexInfo(1827, 21, 25, LocalDate.of(1992, 9, 30), "지역난방", "복도식", 1500,
+                LocalDate.of(2026, 12, 2));
+        ComplexDetailRepository.Row row = new ComplexDetailRepository.Row(
+                12, "세종", "41410", "산본동", "1145", "산본천로 34", 1992, null, info);
+
+        assertThat(serviceReturning(row).get(12).info()).isEqualTo(info);
     }
 
     @Test
     void passesLocationThrough() {
         GeoPoint point = new GeoPoint(37.3693, 126.9369);
         ComplexDetailRepository.Row row = new ComplexDetailRepository.Row(
-                12, "래미안하이어스", "41410", "산본동", "1150", "금산로 91", 2010, point);
+                12, "래미안하이어스", "41410", "산본동", "1150", "금산로 91", 2010, point, null);
 
         assertThat(serviceReturning(row).get(12).location()).isEqualTo(point);
     }
@@ -61,6 +72,6 @@ class ComplexDetailServiceTest {
     }
 
     private static ComplexDetailRepository.Row row(String sgg, String umd, String jibun, String road) {
-        return new ComplexDetailRepository.Row(12, "래미안하이어스", sgg, umd, jibun, road, 2010, null);
+        return new ComplexDetailRepository.Row(12, "래미안하이어스", sgg, umd, jibun, road, 2010, null, null);
     }
 }

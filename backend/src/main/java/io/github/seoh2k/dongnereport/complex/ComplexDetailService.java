@@ -21,7 +21,6 @@ public class ComplexDetailService {
         ComplexDetailRepository.Row row = repository.find(groupId)
                 .orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
         String address = ComplexAddress.display(row.sggCode(), row.umdName(), row.jibun(), row.roadAddress());
-        // 세대수는 아직 단지 목록을 수집하지 않아 null이다. 화면은 null이면 해당 칸을 숨긴다.
-        return new ComplexDetail(row.id(), row.name(), address, row.buildYear(), null, row.location());
+        return new ComplexDetail(row.id(), row.name(), address, row.buildYear(), row.info(), row.location());
     }
 }

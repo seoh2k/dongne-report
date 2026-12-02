@@ -24,7 +24,8 @@ class JdbcComplexDetailRepositoryTest {
 
     @BeforeEach
     void seed() {
-        jdbc.sql("TRUNCATE complex_location, apt_trade, complex, complex_group RESTART IDENTITY CASCADE").update();
+        jdbc.sql("TRUNCATE complex_location, apt_trade, complex, complex_group, kapt_complex RESTART IDENTITY CASCADE")
+                .update();
     }
 
     @Test
@@ -68,8 +69,64 @@ class JdbcComplexDetailRepositoryTest {
     }
 
     @Test
+    void attachesKaptInfoWhenLinkedBuildingsShareOneCode() {
+        long b102 = insertComplex("41410-8", "대원칸타빌(102동)", "당정역로76번길 8");
+        long b103 = insertComplex("41410-9", "대원칸타빌(103동)", "당정역로64번길 9");
+        long b104 = insertComplex("41410-10", "대원칸타빌(104동)", "당정역로64번길 11");
+        groupService.regroupAll();
+        insertKapt("A1", 300, 40, 60);
+        link(b102, "A1", "LINKED");
+        link(b103, "A1", "LINKED");
+        // 연결되지 않은 건물이 섞여 있어도 연결된 건물이 모두 같으면 보여준다.
+        link(b104, null, "NONE");
+
+        ComplexInfo info = repository.find(groupIdOf(b102)).orElseThrow().info();
+
+        assertThat(info.householdCount()).isEqualTo(300);
+        assertThat(info.heating()).isEqualTo("지역난방");
+        assertThat(info.parkingCount()).isEqualTo(100);
+        assertThat(info.approvalDate()).isEqualTo(java.time.LocalDate.of(2009, 5, 1));
+        assertThat(info.baseDate()).isEqualTo(java.time.LocalDate.of(2026, 12, 2));
+    }
+
+    @Test
+    void leavesInfoOutWhenLinkedBuildingsDiffer() {
+        long b102 = insertComplex("41410-8", "대원칸타빌(102동)", "당정역로76번길 8");
+        long b103 = insertComplex("41410-9", "대원칸타빌(103동)", "당정역로64번길 9");
+        groupService.regroupAll();
+        insertKapt("A1", 300, 40, 60);
+        insertKapt("A2", 100, 10, 0);
+        link(b102, "A1", "LINKED");
+        link(b103, "A2", "LINKED");
+
+        assertThat(repository.find(groupIdOf(b102)).orElseThrow().info()).isNull();
+    }
+
+    @Test
     void unknownGroupIsEmpty() {
         assertThat(repository.find(9999)).isEmpty();
+    }
+
+    private void insertKapt(String code, int households, int parkingGround, int parkingUnderground) {
+        jdbc.sql("""
+                        INSERT INTO kapt_complex (kapt_code, name, sgg_code, bjd_code, household_count, approval_date,
+                                                  heating, parking_ground, parking_underground, info_fetched_at)
+                        VALUES (:code, '대원칸타빌', '41410', '4141011000', :households, DATE '2009-05-01',
+                                '지역난방', :ground, :underground, TIMESTAMPTZ '2026-12-02 06:00:00+09')
+                        """)
+                .param("code", code)
+                .param("households", households)
+                .param("ground", parkingGround)
+                .param("underground", parkingUnderground)
+                .update();
+    }
+
+    private void link(long complexId, String kaptCode, String status) {
+        jdbc.sql("UPDATE complex SET kapt_code = :code, link_status = :status WHERE id = :id")
+                .param("code", kaptCode)
+                .param("status", status)
+                .param("id", complexId)
+                .update();
     }
 
     private long groupIdOf(long complexId) {

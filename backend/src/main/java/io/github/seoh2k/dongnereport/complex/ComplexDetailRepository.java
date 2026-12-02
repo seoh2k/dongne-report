@@ -12,7 +12,7 @@ public interface ComplexDetailRepository {
      */
     Optional<Row> find(long groupId);
 
-    /** DB에서 읽은 그대로의 값. 주소 조립은 서비스에서 한다. */
+    /** DB에서 읽은 그대로의 값. 주소 조립은 서비스에서 한다. info는 K-apt 단지와 연결되지 않았으면 null이다. */
     record Row(
             long id,
             String name,
@@ -21,6 +21,7 @@ public interface ComplexDetailRepository {
             String jibun,
             String roadAddress,
             Integer buildYear,
-            GeoPoint location) {
+            GeoPoint location,
+            ComplexInfo info) {
     }
 }

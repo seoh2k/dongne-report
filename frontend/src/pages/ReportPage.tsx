@@ -5,6 +5,7 @@ import { getComplex, type ComplexDetail } from '../api/complexes'
 import { ApiError } from '../api/http'
 import { rememberRecent } from '../hooks/useRecentComplexes'
 import { NotFoundPage } from './NotFoundPage'
+import { ComplexInfoSection } from './report/ComplexInfoSection'
 import { ShareButton } from './report/ShareButton'
 import { SchoolSection } from './report/SchoolSection'
 import { TradeSection } from './report/TradeSection'
@@ -82,6 +83,7 @@ function Report({ id }: { id: number }) {
 
       {outcome === null && <p className="muted">불러오는 중…</p>}
       {detail && <ComplexHeader detail={detail} />}
+      {detail && <ComplexInfoSection info={detail.info} />}
 
       <TradeSection complexId={id} />
       <SchoolSection complexId={id} />
@@ -93,7 +95,7 @@ function Report({ id }: { id: number }) {
 function ComplexHeader({ detail }: { detail: ComplexDetail }) {
   const facts = [
     detail.buildYear ? `${detail.buildYear}년 준공` : null,
-    detail.householdCount ? `${detail.householdCount.toLocaleString('ko-KR')}세대` : null,
+    detail.info?.householdCount ? `${detail.info.householdCount.toLocaleString('ko-KR')}세대` : null,
   ].filter(Boolean)
 
   return (

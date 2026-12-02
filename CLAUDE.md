@@ -64,5 +64,7 @@ cd frontend && npm run build && npm run lint
 - 처음 실행: 학교 `--dongne.load.school-file=CSV 경로`, 역 `--dongne.load.station-file=CSV 경로`(XLSX를 엑셀에서 CSV로 저장), 좌표 `--dongne.ingest.location.refresh-on-startup=true`, 버스 `--dongne.ingest.bus-stop.ingest-on-startup=true`로 한 번 실행해 채운다. 버스는 좌표가 있어야 한다
 - 테스트: GitHub Actions(`.github/workflows/ci.yml`)가 푸시마다 백엔드와 프론트엔드 테스트를 돌린다
 - 키: 카카오맵 JavaScript 키(`VITE_KAKAO_JS_KEY`)도 맨 위 `.env`에 둔다(`vite.config.ts`의 `envDir: '..'`). 카카오 앱의 JavaScript SDK 도메인에 `http://localhost:5173`을 등록했다
-- 리포트의 세대수는 아직 수집하지 않아 API가 `null`을 준다. 지역 이름은 `RegionNames`에 서울 25개 구, 경기 31개 시군, 인천 10개 군·구(개편 전 코드)가 있다
+- 지역 이름은 `RegionNames`에 서울 25개 구, 경기 31개 시군, 인천 10개 군·구(개편 전 코드)가 있다
+- 단지 정보(K-apt, 결정 011, 2026-12-02): 매일 6시 배치가 30일 지난 단지만 최대 3,000곳 받고 실거래 단지를 주소로 다시 연결한다. 처음은 `--dongne.ingest.kapt.ingest-on-startup=true`. 군포시 98곳 중 87곳을 받았고(11곳은 API HTTP_ERROR로 다음 실행), 묶음 185곳 중 75곳에 정보가 붙었다
+- 다음 기능(2026-12-02 사용자 결정, 추천순): ① K-apt 단지 정보(끝남) ② 주변 생활시설(병원, 약국, 편의점, 공원) 파일 적재 ③ 전세 실거래와 전세가 비율 ④ 공동주택 공시가격 ⑤ 도보 등시선(pgRouting). 옛 항공사진은 이용 조건 확인 전까지 보류. 신호등이나 점수 같은 평가 표시는 하지 않는다
 - 확인할 것: 카카오 좌표 장기 저장 조건(결정 003). 모든 값이 같은 거래는 공식 자료에도 따로 나오므로 그대로 둔다(2026-11-29 확인)

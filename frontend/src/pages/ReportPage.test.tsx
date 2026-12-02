@@ -11,7 +11,7 @@ const detail: ComplexDetail = {
   name: '래미안하이어스',
   roadAddress: '경기도 군포시 금산로 91',
   buildYear: 2010,
-  householdCount: null,
+  info: null,
   location: null,
 }
 
@@ -356,5 +356,47 @@ describe('ReportPage', () => {
 
     expect(screen.getByRole('heading', { name: '페이지를 찾을 수 없어요' })).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+  it('K-apt 단지 정보를 사실만 보여주고 없는 값은 기록 없음으로 쓴다', async () => {
+    mockApi({
+      '/api/complexes/24': () =>
+        json(200, {
+          ...detail,
+          info: {
+            householdCount: 1827,
+            buildingCount: 21,
+            topFloor: 25,
+            approvalDate: '1992-09-30',
+            heating: '지역난방',
+            hallType: null,
+            parkingCount: 1500,
+            baseDate: '2026-12-02',
+          },
+        }),
+      '/api/complexes/24/trades': () => json(200, report()),
+    })
+
+    renderAt('/report/24')
+
+    const section = await screen.findByRole('region', { name: '단지 정보' })
+    expect(screen.getByText('2010년 준공 · 1,827세대')).toBeInTheDocument()
+    expect(within(section).getByText('1,827세대')).toBeInTheDocument()
+    expect(within(section).getByText('21개 동')).toBeInTheDocument()
+    expect(within(section).getByText('1992.09.30')).toBeInTheDocument()
+    expect(within(section).getByText('1,500대 (세대당 0.82대)')).toBeInTheDocument()
+    expect(within(section).getByText('기록 없음')).toBeInTheDocument()
+    expect(within(section).getByText('공동주택관리정보시스템(K-apt) · 2026.12.02 수집')).toBeInTheDocument()
+  })
+
+  it('K-apt와 연결되지 않은 단지는 기록이 없다고 안내한다', async () => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+    })
+
+    renderAt('/report/24')
+
+    const section = await screen.findByRole('region', { name: '단지 정보' })
+    expect(within(section).getByText('공동주택관리정보시스템에서 이 단지의 기록을 찾지 못했어요')).toBeInTheDocument()
   })
 })

@@ -23,7 +23,7 @@ const detail: ComplexDetail = {
   name: '래미안하이어스',
   roadAddress: '경기도 군포시 금산로 91',
   buildYear: 2010,
-  householdCount: null,
+  info: null,
   location: { lat: 37.3693, lng: 126.9369 },
 }
 

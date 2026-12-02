@@ -14,8 +14,23 @@ export interface ComplexDetail {
   name: string
   roadAddress: string
   buildYear: number | null
-  householdCount: number | null
+  /** 공동주택관리정보시스템(K-apt) 단지 정보. 연결되지 않은 단지는 null이다(결정 011) */
+  info: ComplexInfo | null
   location: { lat: number; lng: number } | null
+}
+
+/** 값이 없으면 각 항목이 null이다. 날짜는 "2026-12-02" 형식이다 */
+export interface ComplexInfo {
+  householdCount: number | null
+  buildingCount: number | null
+  topFloor: number | null
+  approvalDate: string | null
+  heating: string | null
+  hallType: string | null
+  /** 지상과 지하 주차대수의 합 */
+  parkingCount: number | null
+  /** 정보를 받은 날 */
+  baseDate: string
 }
 
 export interface AreaGroupCount {
