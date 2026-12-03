@@ -106,7 +106,7 @@ export function SearchBox() {
 
 function describe(complex: ComplexSearchResult): string {
   return [
-    complex.dongName,
+    complex.regionName ? `${complex.regionName} ${complex.dongName}` : complex.dongName,
     complex.roadAddress,
     complex.buildYear ? `${complex.buildYear}년 준공` : null,
   ]

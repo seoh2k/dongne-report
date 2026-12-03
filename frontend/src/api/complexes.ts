@@ -3,6 +3,8 @@ import { getJson } from './http'
 export interface ComplexSearchResult {
   id: number
   name: string
+  /** 짧은 시군구 이름. 예: "송파구", "수원시". 모르는 지역이면 null */
+  regionName: string | null
   dongName: string
   roadAddress: string | null
   buildYear: number | null

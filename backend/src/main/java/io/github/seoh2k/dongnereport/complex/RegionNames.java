@@ -62,6 +62,17 @@ public final class RegionNames {
         return Optional.ofNullable(REGIONS.get(sggCode));
     }
 
+    /**
+     * 목록에서 지역을 구별할 짧은 이름. "서울특별시 송파구" → "송파구", "경기도 수원시" → "수원시".
+     * 시도 이름만 있으면 그대로 쓴다(예: 개편 전 인천 중구는 "인천광역시").
+     */
+    public static Optional<String> shortName(String sggCode) {
+        return of(sggCode).map(name -> {
+            int space = name.indexOf(' ');
+            return space < 0 ? name : name.substring(space + 1);
+        });
+    }
+
     public static Set<String> codes() {
         return REGIONS.keySet();
     }

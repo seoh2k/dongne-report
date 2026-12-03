@@ -47,4 +47,11 @@ class RegionNamesTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("99999");
     }
+
+    @Test
+    void shortNameDropsProvince() {
+        assertThat(RegionNames.shortName("11710")).contains("송파구");
+        assertThat(RegionNames.shortName("41117")).contains("수원시");
+        assertThat(RegionNames.shortName("99999")).isEmpty();
+    }
 }

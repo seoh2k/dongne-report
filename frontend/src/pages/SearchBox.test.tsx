@@ -9,6 +9,7 @@ import { SearchBox } from './SearchBox'
 const hyers: ComplexSearchResult = {
   id: 24,
   name: '래미안하이어스',
+  regionName: '군포시',
   dongName: '산본동',
   roadAddress: '금산로 91',
   buildYear: 2010,
@@ -62,7 +63,7 @@ describe('SearchBox', () => {
 
     const link = await screen.findByRole('link', { name: /래미안하이어스/ })
     expect(link).toHaveAttribute('href', '/report/24')
-    expect(screen.getByText('산본동 · 금산로 91 · 2010년 준공')).toBeInTheDocument()
+    expect(screen.getByText('군포시 산본동 · 금산로 91 · 2010년 준공')).toBeInTheDocument()
     expect(searchCalls).toHaveLength(1)
     expect(searchCalls[0]).toContain('query=%EB%9E%98%EB%AF%B8%EC%95%88')
   })

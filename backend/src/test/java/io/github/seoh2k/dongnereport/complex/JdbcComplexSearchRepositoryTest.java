@@ -115,9 +115,27 @@ class JdbcComplexSearchRepositoryTest {
 
         assertThat(result.id()).isPositive();
         assertThat(result.name()).isEqualTo("래미안하이어스");
+        assertThat(result.regionName()).isEqualTo("군포시");
         assertThat(result.dongName()).isEqualTo("산본동");
         assertThat(result.roadAddress()).isEqualTo("금산로 91");
         assertThat(result.buildYear()).isEqualTo(2010);
+    }
+
+    @Test
+    void exactNameComesFirstThenPrefixThenContainsThenAddressOnly() {
+        insert("41410-10", "동탄시범다은마을", "반송동", "메타폴리스로 22", 2007);
+        insert("41410-11", "은마", "대치동", "삼성로 212", 1979);
+        insert("41410-12", "은마타운", "대치동", "삼성로 1", 1990);
+        insert("41410-13", "주공", "은마동", "은마로 1", 1990);
+        groupService.regroupAll();
+
+        assertThat(names(repository.search("은마", 10)))
+                .containsExactly("은마", "은마타운", "동탄시범다은마을", "주공");
+    }
+
+    @Test
+    void exactMatchIgnoresSpacesAndCase() {
+        assertThat(names(repository.search("skview", 10))).first().isEqualTo("SK VIEW");
     }
 
     private void insert(String aptSeq, String name, String dong, String road, int buildYear) {

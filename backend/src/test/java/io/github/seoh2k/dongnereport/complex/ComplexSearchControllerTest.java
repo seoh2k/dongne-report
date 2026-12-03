@@ -30,12 +30,13 @@ class ComplexSearchControllerTest {
     @Test
     void returnsSearchResultsAsJson() throws Exception {
         given(service.search("래미안", null)).willReturn(List.of(
-                new ComplexSearchResult(12, "래미안하이어스", "산본동", "금산로 91", 2010)));
+                new ComplexSearchResult(12, "래미안하이어스", "군포시", "산본동", "금산로 91", 2010)));
 
         mockMvc.perform(get("/api/complexes").param("query", "래미안"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(12))
                 .andExpect(jsonPath("$[0].name").value("래미안하이어스"))
+                .andExpect(jsonPath("$[0].regionName").value("군포시"))
                 .andExpect(jsonPath("$[0].dongName").value("산본동"))
                 .andExpect(jsonPath("$[0].roadAddress").value("금산로 91"))
                 .andExpect(jsonPath("$[0].buildYear").value(2010));
