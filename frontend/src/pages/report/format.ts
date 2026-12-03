@@ -36,3 +36,11 @@ export function formatDistance(meters: number): string {
   }
   return `약 ${(meters / 1000).toFixed(1)}km`
 }
+
+/** 공원 면적. 1만㎡ 이상은 "1.3만㎡", 아래는 "2,233㎡" */
+export function formatParkArea(areaM2: number): string {
+  if (areaM2 >= 10000) {
+    return `${(areaM2 / 10000).toFixed(1).replace(/\.0$/, '')}만㎡`
+  }
+  return `${Math.round(areaM2).toLocaleString('ko-KR')}㎡`
+}

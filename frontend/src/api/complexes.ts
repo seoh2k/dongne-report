@@ -188,3 +188,44 @@ export interface TransitReport {
 export function getTransit(id: number, signal?: AbortSignal) {
   return getJson<TransitReport>(`/api/complexes/${id}/transit`, signal)
 }
+
+/** 생활시설 한 곳. 거리는 직선거리 */
+export interface AmenityPlace {
+  name: string
+  /** 공원만: 공원구분(예: 근린공원). 병·의원, 약국, 편의점은 null */
+  detail: string | null
+  /** 공원만: 면적(제곱미터). 모르면 null */
+  areaM2: number | null
+  distanceM: number
+  lat: number
+  lng: number
+}
+
+/** 병·의원 중 따로 세는 진료과. 상가정보는 내과와 소아과를 한 분류로 묶어 둔다 */
+export type SpecialtyKey = 'INTERNAL_PEDIATRIC' | 'ENT' | 'DENTAL'
+
+export interface AmenityCategory {
+  countWithin500m: number
+  /** 1km 안에서 가장 가까운 곳. 없으면 null */
+  nearest: AmenityPlace | null
+  /** 병·의원만: 500m 안 진료과별 개수 */
+  specialties: { key: SpecialtyKey; count: number }[]
+}
+
+/** 리포트의 주변 생활시설 항목(결정 012) */
+export interface AmenityReport {
+  /** 단지 좌표가 없으면 false이고 모든 항목이 비어 있다 */
+  located: boolean
+  clinic: AmenityCategory
+  pharmacy: AmenityCategory
+  convenience: AmenityCategory
+  park: AmenityCategory
+  /** 상가정보 기준일. 아직 넣지 않았으면 null */
+  storeBaseDate: string | null
+  /** 공원 자료 기준일. 아직 넣지 않았으면 null */
+  parkBaseDate: string | null
+}
+
+export function getAmenities(id: number, signal?: AbortSignal) {
+  return getJson<AmenityReport>(`/api/complexes/${id}/amenities`, signal)
+}

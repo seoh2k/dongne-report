@@ -5,6 +5,7 @@ import { getComplex, type ComplexDetail } from '../api/complexes'
 import { ApiError } from '../api/http'
 import { rememberRecent } from '../hooks/useRecentComplexes'
 import { NotFoundPage } from './NotFoundPage'
+import { AmenitySection } from './report/AmenitySection'
 import { ComplexInfoSection } from './report/ComplexInfoSection'
 import { ShareButton } from './report/ShareButton'
 import { SchoolSection } from './report/SchoolSection'
@@ -88,6 +89,7 @@ function Report({ id }: { id: number }) {
       <TradeSection complexId={id} />
       <SchoolSection complexId={id} />
       <TransitSection complexId={id} />
+      <AmenitySection complexId={id} />
     </div>
   )
 }

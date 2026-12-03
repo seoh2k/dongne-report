@@ -1,5 +1,8 @@
 package io.github.seoh2k.dongnereport.common;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.Reader;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
@@ -9,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * 공공데이터 CSV 파일을 읽는 공통 기능. 학교, 지하철역 파일이 함께 쓴다.
@@ -76,6 +80,65 @@ public final class CsvText {
             rows.add(row);
         }
         return rows;
+    }
+
+    /**
+     * 큰 파일을 한 줄씩 읽는다. 규칙은 {@link #parse(String)}와 같고, 파일 전체를 메모리에 올리지 않는다.
+     * 상가정보 파일처럼 수백 MB인 파일에 쓴다. 맨 앞의 UTF-8 BOM은 버린다.
+     */
+    public static void stream(Reader reader, Consumer<List<String>> rowConsumer) throws IOException {
+        BufferedReader in = reader instanceof BufferedReader buffered ? buffered : new BufferedReader(reader, 1 << 16);
+        List<String> row = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean quoted = false;
+        boolean first = true;
+        int c;
+        while ((c = in.read()) != -1) {
+            if (first) {
+                first = false;
+                if (c == '﻿') {
+                    continue;
+                }
+            }
+            if (quoted) {
+                if (c == '"') {
+                    in.mark(1);
+                    int next = in.read();
+                    if (next == '"') {
+                        field.append('"');
+                    } else {
+                        quoted = false;
+                        if (next != -1) {
+                            in.reset();
+                        }
+                    }
+                } else {
+                    field.append((char) c);
+                }
+            } else if (c == '"') {
+                quoted = true;
+            } else if (c == ',') {
+                row.add(field.toString());
+                field.setLength(0);
+            } else if (c == '\n' || c == '\r') {
+                if (c == '\r') {
+                    in.mark(1);
+                    if (in.read() != '\n') {
+                        in.reset();
+                    }
+                }
+                row.add(field.toString());
+                field.setLength(0);
+                rowConsumer.accept(row);
+                row = new ArrayList<>();
+            } else {
+                field.append((char) c);
+            }
+        }
+        if (field.length() > 0 || !row.isEmpty()) {
+            row.add(field.toString());
+            rowConsumer.accept(row);
+        }
     }
 
     /**

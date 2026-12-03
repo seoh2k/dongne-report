@@ -3,8 +3,11 @@ package io.github.seoh2k.dongnereport.common;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.io.StringReader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -53,5 +56,18 @@ class CsvTextTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("lat")
                 .hasMessageContaining("역사명");
+    }
+
+    @Test
+    void streamReadsSameAsParseAndDropsBom() throws IOException {
+        String text = "\uFEFF이름,값\r\n\"가,나\",\"줄\n바꿈\"\n\"따옴표\"\"\",끝";
+        List<List<String>> rows = new ArrayList<>();
+
+        CsvText.stream(new StringReader(text), rows::add);
+
+        assertThat(rows).isEqualTo(List.of(
+                List.of("이름", "값"),
+                List.of("가,나", "줄\n바꿈"),
+                List.of("따옴표\"", "끝")));
     }
 }

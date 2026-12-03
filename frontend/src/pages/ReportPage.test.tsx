@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ComplexDetail, SchoolReport, Trade, TradeReport, TransitReport } from '../api/complexes'
+import type {
+  AmenityReport,
+  ComplexDetail,
+  SchoolReport,
+  Trade,
+  TradeReport,
+  TransitReport,
+} from '../api/complexes'
 import { ReportPage } from './ReportPage'
 
 const detail: ComplexDetail = {
@@ -62,6 +69,36 @@ function transit(overrides: Partial<TransitReport> = {}): TransitReport {
   }
 }
 
+function amenities(overrides: Partial<AmenityReport> = {}): AmenityReport {
+  const none = { countWithin500m: 0, nearest: null, specialties: [] }
+  return {
+    located: true,
+    clinic: {
+      countWithin500m: 12,
+      nearest: { name: '튼튼내과의원', detail: null, areaM2: null, distanceM: 140, lat: 37.36, lng: 126.93 },
+      specialties: [
+        { key: 'INTERNAL_PEDIATRIC', count: 4 },
+        { key: 'ENT', count: 1 },
+        { key: 'DENTAL', count: 3 },
+      ],
+    },
+    pharmacy: {
+      countWithin500m: 0,
+      nearest: { name: '온누리약국', detail: null, areaM2: null, distanceM: 720, lat: 37.36, lng: 126.93 },
+      specialties: [],
+    },
+    convenience: none,
+    park: {
+      countWithin500m: 2,
+      nearest: { name: '산본중앙공원', detail: '근린공원', areaM2: 12500, distanceM: 260, lat: 37.36, lng: 126.93 },
+      specialties: [],
+    },
+    storeBaseDate: '2026-09-30',
+    parkBaseDate: '2026-03-13',
+    ...overrides,
+  }
+}
+
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
     status,
@@ -75,6 +112,7 @@ function mockApi(routes: Record<string, () => Response>) {
   const withDefaults: Record<string, () => Response> = {
     '/api/complexes/24/schools': () => json(200, schools({ elementary: [], middle: [], high: [] })),
     '/api/complexes/24/transit': () => json(200, transit()),
+    '/api/complexes/24/amenities': () => json(200, amenities()),
     ...routes,
   }
   const fetchMock = vi.fn((url: string) => {
@@ -398,5 +436,49 @@ describe('ReportPage', () => {
 
     const section = await screen.findByRole('region', { name: '단지 정보' })
     expect(within(section).getByText('공동주택관리정보시스템에서 이 단지의 기록을 찾지 못했어요')).toBeInTheDocument()
+  })
+
+  it('생활시설은 500m 안 개수, 진료과, 가장 가까운 곳을 보여준다', async () => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+    })
+
+    renderAt('/report/24')
+
+    const section = (await screen.findByText('튼튼내과의원')).closest('section') as HTMLElement
+    expect(within(section).getByText('12곳 (500m 안)')).toBeInTheDocument()
+    expect(within(section).getByText('내과·소아과 4 · 이비인후과 1 · 치과 3')).toBeInTheDocument()
+    expect(within(section).getByText('500m 안에는 기록이 없어요')).toBeInTheDocument()
+    expect(within(section).getByText('약 700m')).toBeInTheDocument()
+    expect(within(section).getByText('1km 안에 편의점 기록이 없어요')).toBeInTheDocument()
+    expect(within(section).getByText('(근린공원 · 1.3만㎡)')).toBeInTheDocument()
+    expect(within(section).getByText(/상가정보 2026\.09\.30 기준/)).toBeInTheDocument()
+  })
+
+  it('생활시설 자료를 아직 넣지 않았으면 그렇게 안내한다', async () => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+      '/api/complexes/24/amenities': () => json(200, amenities({ storeBaseDate: null, parkBaseDate: null })),
+    })
+
+    renderAt('/report/24')
+
+    expect(await screen.findByText('병·의원 자료를 아직 준비하지 못했어요')).toBeInTheDocument()
+    expect(screen.getByText('공원 자료를 아직 준비하지 못했어요')).toBeInTheDocument()
+  })
+
+  it('생활시설만 실패하면 다시 시도할 수 있다', async () => {
+    mockApi({
+      '/api/complexes/24': () => json(200, detail),
+      '/api/complexes/24/trades': () => json(200, report()),
+      '/api/complexes/24/amenities': () => json(500, { detail: '잠시 후 다시 시도해 주세요.' }),
+    })
+
+    renderAt('/report/24')
+
+    expect(await screen.findByText('생활시설 정보를 불러오지 못했어요')).toBeInTheDocument()
+    expect(await screen.findByText('9억 2천 ~ 11억 1천')).toBeInTheDocument()
   })
 })

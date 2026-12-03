@@ -47,7 +47,7 @@ flowchart LR
 |---|---|
 | `complex` | 단지 검색과 기본 정보, 단지 목록 연결 |
 | `trade` | 실거래 저장, 면적 탭, 가격 범위 |
-| `facility` | 학교, 지하철역, 버스정류장과 거리 계산 |
+| `facility` | 학교, 지하철역, 버스정류장, 생활시설과 거리 계산 |
 | `ingest` | 수집 배치와 실행 기록 |
 | `coverage` | 지원 지역 안내(결정 010) |
 | `external` | 외부 API 클라이언트와 응답 검증 |
@@ -62,6 +62,7 @@ flowchart LR
 | 좌표 갱신 | 매일(4시 30분) | 좌표가 없거나 만료된 건물만 변환한다. 만료 기간은 30일이다. 도로명 먼저, 못 찾으면 지번(결정 006). 처음에는 `dongne.ingest.location.refresh-on-startup=true`로 한 번 채운다 |
 | 버스정류장 수집 | 매월 2일 5시 | 단지 묶음 대표 좌표마다 반경 500m 정류장을 받아 넣거나 고친다. 60일 넘게 다시 보이지 않은 정류장은 조회에서 뺀다(결정 007). 처음에는 `dongne.ingest.bus-stop.ingest-on-startup=true`로 한 번 받는다 |
 | 학교, 지하철역 적재 | 파일 갱신 시 | 내려받은 파일을 명령으로 적재한다. 역은 XLSX를 엑셀에서 CSV로 저장해 `--dongne.load.station-file=파일 경로`로 넣는다(결정 007). 학교는 `--dongne.load.school-file=파일 경로`로 실행하면 표 전체를 그 파일로 바꾼다. 운영 중인 초, 중, 고만 넣고 분교도 넣는다 |
+| 생활시설 적재 | 파일 갱신 시(상가 분기, 공원 연간) | 상가(상권)정보 시도별 CSV를 `--dongne.load.store-files=서울,경기,인천 파일`로, 도시공원 CSV를 `--dongne.load.park-file=파일 경로`로 주면 출처마다 표를 그 파일로 바꾼다. 상가는 수백 MB라 한 줄씩 읽고 병·의원, 약국, 편의점만 남긴다(결정 012) |
 
 - **최근 3개월을 다시 받는 이유:** 거래 신고는 계약 후 30일까지 들어오고, 해제 정보는 나중에 붙는다.
 - **같은 작업을 다시 실행해도 결과가 같아야 한다:** 실거래 자료에는 거래 고유번호가 없다. 여러 항목을 묶은 키로 중복을 막는다(ERD의 `apt_trade` 참고).
@@ -168,6 +169,18 @@ erDiagram
         geography location
         timestamp fetched_at "마지막으로 응답에 나온 시각"
     }
+    amenity {
+        bigint id PK
+        varchar source "STORE, PARK"
+        varchar source_id "상가업소번호 또는 공원 관리번호"
+        varchar kind "CLINIC, PHARMACY, CONVENIENCE, PARK"
+        varchar detail "업종 코드 또는 공원구분"
+        varchar name
+        geography location
+        numeric area_m2 "공원만"
+        date base_date
+        timestamp loaded_at
+    }
     ingest_run {
         bigint id PK
         varchar job_name
@@ -183,7 +196,7 @@ erDiagram
 - **`complex`가 기준이다:** 결정 002에 따라 실거래 단지를 기준으로 삼고, `kapt_complex`는 연결된 경우에만 붙는다.
 - **사용자에게는 `complex_group`을 보여준다:** 결정 004에 따라 동별로 나뉜 실거래 단지를 하나로 묶는다. 검색과 리포트, 리포트 주소의 id는 묶음 기준이다. 규칙이 틀리는 단지는 `complex_group_override`로 직접 지정한다.
 - **좌표를 별도 테이블로 둔다:** 결정 003의 갱신형 캐시라서 제공처, 변환 시각, 만료 시각을 함께 관리한다.
-- **학교, 역, 정류장은 단지와 관계를 저장하지 않는다:** 거리는 PostGIS로 조회할 때 계산한다. 공간 인덱스(GiST)를 `location`에 건다.
+- **학교, 역, 정류장, 생활시설은 단지와 관계를 저장하지 않는다:** 거리는 PostGIS로 조회할 때 계산한다. 공간 인덱스(GiST)를 `location`에 건다.
 - **`apt_trade.natural_key`:** 단지, 계약일, 금액, 전용면적, 층, 동을 이어 만든다. 같은 날 같은 조건의 거래가 다른 동에서 있을 수 있어 동을 넣는다. 동은 화면과 API 응답에 내보내지 않는다. 같은 달 응답 안에서 모든 값이 같은 거래가 여러 건이면 `#1`, `#2`처럼 순번을 붙인다. 같은 달을 다시 받아도 같은 순번이 나와 중복 저장되지 않는다.
 - **금액은 정수(만 원)로 저장한다:** 실수형으로 저장하면 계산 오차가 생길 수 있다. 화면 표시는 프론트엔드에서 한다.
 
@@ -347,6 +360,39 @@ erDiagram
 - `stationBaseDate`는 역 파일의 데이터기준일자, `busBaseDate`는 정류장을 마지막으로 받은 날이다. 자료를 아직 넣지 않았으면 `null`이다.
 - 지도 화면은 이 응답과 학교 응답을 다시 써서 표시한다. 지도 전용 API는 만들지 않는다.
 
+### 생활시설
+
+`GET /api/complexes/{id}/amenities`
+
+```json
+{
+  "located": true,
+  "clinic": {
+    "countWithin500m": 30,
+    "nearest": { "name": "○○의원", "detail": null, "areaM2": null, "distanceM": 45, "lat": 37.49, "lng": 127.06 },
+    "specialties": [
+      { "key": "INTERNAL_PEDIATRIC", "count": 4 },
+      { "key": "ENT", "count": 1 },
+      { "key": "DENTAL", "count": 10 }
+    ]
+  },
+  "pharmacy": { "countWithin500m": 9, "nearest": { "...": "..." }, "specialties": [] },
+  "convenience": { "countWithin500m": 19, "nearest": { "...": "..." }, "specialties": [] },
+  "park": {
+    "countWithin500m": 2,
+    "nearest": { "name": "대치제2지구소공원", "detail": "소공원", "areaM2": 595.5, "distanceM": 277, "lat": 37.5, "lng": 127.06 },
+    "specialties": []
+  },
+  "storeBaseDate": "2026-09-30",
+  "parkBaseDate": "2026-11-29"
+}
+```
+
+- 개수는 단지 대표 좌표에서 500m 안, `nearest`는 1km 안에서 가장 가까운 곳이고 없으면 `null`이다(결정 012).
+- `specialties`는 병·의원만 채운다. 내과·소아과는 상가정보에서 한 분류다. 0곳인 과도 내보낸다.
+- `detail`과 `areaM2`는 공원만 채운다. 상가의 업종 코드는 내보내지 않는다.
+- 단지 좌표가 없으면 `located`가 `false`이고 모든 개수가 0이다. 자료를 아직 넣지 않았으면 그 기준일이 `null`이다.
+
 ### 지원 지역
 
 `GET /api/coverage`
@@ -368,6 +414,7 @@ erDiagram
 | 학교 | `baseDate` |
 | 교통 | `stationBaseDate`, `busBaseDate` |
 | 단지 정보 | `info.baseDate` |
+| 생활시설 | `storeBaseDate`, `parkBaseDate` |
 
 처음 설계한 `GET /api/sources`는 만들지 않았다.
 

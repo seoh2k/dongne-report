@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatArea, formatDate, formatDistance, formatManwon } from './format'
+import { formatArea, formatDate, formatDistance, formatManwon, formatParkArea } from './format'
 
 describe('formatManwon', () => {
   it.each([
@@ -38,5 +38,13 @@ describe('formatDistance', () => {
     [2319, '약 2.3km'],
   ])('%dm는 %s', (meters, expected) => {
     expect(formatDistance(meters)).toBe(expected)
+  })
+})
+
+describe('formatParkArea', () => {
+  it('1만㎡ 이상은 만 단위, 아래는 쉼표를 넣은 숫자로 쓴다', () => {
+    expect(formatParkArea(12500.5)).toBe('1.3만㎡')
+    expect(formatParkArea(30000)).toBe('3만㎡')
+    expect(formatParkArea(2233.2)).toBe('2,233㎡')
   })
 })
