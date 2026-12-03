@@ -6,7 +6,7 @@
 # 프론트엔드
 node_modules/
 dist/
-coverage/
+/frontend/coverage/
 
 # 백엔드
 build/
